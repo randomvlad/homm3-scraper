@@ -2,6 +2,7 @@
 """Scrape the HoMM3 artifact list from heroes.thelazy.net into artifacts.json,
 and download each artifact's image into a local "artifacts" folder."""
 
+import argparse
 import json
 import re
 import time
@@ -13,10 +14,11 @@ from bs4 import BeautifulSoup
 
 BASE_URL = "https://heroes.thelazy.net"
 PAGE_URL = f"{BASE_URL}/index.php/List_of_artifacts"
-REPO_ROOT = Path(__file__).resolve().parent.parent
-OUTPUT_JSON = REPO_ROOT / "artifacts.json"
-IMAGE_DIR = REPO_ROOT / "artifacts"
+OUTPUT_DIR = Path(__file__).resolve().parents[2] / "output"
+OUTPUT_JSON = OUTPUT_DIR / "artifacts.json"
+IMAGE_DIR = OUTPUT_DIR / "images"
 USER_AGENT = "artifact-scraper/1.0 (https://heroes.thelazy.net research script)"
+DEFAULT_LIMIT = 10
 
 SKILL_KEYS = {
     "attack": "attack",
@@ -136,8 +138,22 @@ def download_image(session, image_url, filename):
     dest.write_bytes(resp.content)
 
 
-def main():
-    IMAGE_DIR.mkdir(exist_ok=True)
+def parse_args():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=DEFAULT_LIMIT,
+        help="maximum number of table rows to scrape and process (default: %(default)s)",
+    )
+    args = parser.parse_args()
+    if args.limit < 1:
+        parser.error("--limit must be at least 1")
+    return args
+
+
+def main(limit=DEFAULT_LIMIT):
+    IMAGE_DIR.mkdir(parents=True, exist_ok=True)
 
     session = requests.Session()
     resp = session.get(PAGE_URL, headers={"User-Agent": USER_AGENT}, timeout=30)
@@ -145,7 +161,7 @@ def main():
 
     soup = BeautifulSoup(resp.text, "html.parser")
     table = soup.find("table")
-    rows = table.find_all("tr")[1:]
+    rows = table.find_all("tr")[1:][:limit]
 
     items = []
     for tr in rows:
@@ -170,4 +186,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(limit=parse_args().limit)
