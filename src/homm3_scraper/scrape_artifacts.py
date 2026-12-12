@@ -4,7 +4,9 @@ and download each artifact's image into output/images."""
 
 import argparse
 import json
+import logging
 import re
+import sys
 import time
 import urllib.parse
 from datetime import datetime, timezone
@@ -22,6 +24,8 @@ OUTPUT_JSON = OUTPUT_DIR / "artifacts.json"
 IMAGE_DIR = OUTPUT_DIR / "images"
 USER_AGENT = "artifact-scraper/1.0 (https://heroes.thelazy.net research script)"
 DEFAULT_LIMIT = 10
+
+logger = logging.getLogger(__name__)
 
 SKILL_PATTERN = re.compile(r"([+-]\d+)\s*(Attack|Defense|Power|Knowledge)\s*skill", re.IGNORECASE)
 
@@ -148,6 +152,14 @@ def parse_args():
     return args
 
 
+def configure_logging():
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        stream=sys.stdout,
+    )
+
+
 def main(limit=DEFAULT_LIMIT):
     generated_on = datetime.now(timezone.utc).isoformat(timespec="seconds")
     IMAGE_DIR.mkdir(parents=True, exist_ok=True)
@@ -161,17 +173,20 @@ def main(limit=DEFAULT_LIMIT):
     rows = table.find_all("tr")[1:][:limit]
 
     artifacts: list[Artifact] = []
+    count = 0
     for tr in rows:
         parsed = parse_row(tr)
         if parsed is None:
             continue
         artifact, image_url, image_filename = parsed
         artifacts.append(artifact)
+        count += 1
+        logger.info("[PROCESSED #%s] %s", count, artifact.name)
 
         try:
             download_image(session, image_url, image_filename)
         except requests.RequestException as exc:
-            print(f"warning: failed to download {image_url}: {exc}")
+            logger.warning("Failed to download %s: %s", image_url, exc)
         time.sleep(0.1)
 
     output = {
@@ -185,9 +200,11 @@ def main(limit=DEFAULT_LIMIT):
         json.dumps(output, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    print(f"Wrote {len(artifacts)} artifacts to {OUTPUT_JSON}")
-    print(f"Images saved under {IMAGE_DIR}")
+    logger.info("Wrote %d artifacts to %s", len(artifacts), OUTPUT_JSON)
+    logger.info("Images saved under %s", IMAGE_DIR)
 
 
 if __name__ == "__main__":
-    main(limit=parse_args().limit)
+    args = parse_args()
+    configure_logging()
+    main(limit=args.limit)
