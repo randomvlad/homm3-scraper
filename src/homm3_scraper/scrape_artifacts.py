@@ -7,6 +7,7 @@ import json
 import re
 import time
 import urllib.parse
+from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
@@ -153,6 +154,7 @@ def parse_args():
 
 
 def main(limit=DEFAULT_LIMIT):
+    generated_on = datetime.now(timezone.utc).isoformat(timespec="seconds")
     IMAGE_DIR.mkdir(parents=True, exist_ok=True)
 
     session = requests.Session()
@@ -177,8 +179,15 @@ def main(limit=DEFAULT_LIMIT):
             print(f"warning: failed to download {image_url}: {exc}")
         time.sleep(0.1)
 
+    output = {
+        "artifacts": {
+            "generatedOn": generated_on,
+            "count": len(items),
+            "items": items,
+        }
+    }
     OUTPUT_JSON.write_text(
-        json.dumps({"artifacts": {"items": items}}, indent=2, ensure_ascii=False) + "\n",
+        json.dumps(output, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     print(f"Wrote {len(items)} artifacts to {OUTPUT_JSON}")
