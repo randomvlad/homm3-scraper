@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Scrape the HoMM3 artifact list from heroes.thelazy.net into artifacts.json,
-and download each artifact's image into a local "artifacts" folder."""
+"""Scrape the HoMM3 artifact list from heroes.thelazy.net into output/artifacts.json,
+and download each artifact's image into output/images."""
 
 import argparse
 import json
@@ -13,6 +13,8 @@ from pathlib import Path
 import requests
 from bs4 import BeautifulSoup
 
+from homm3_scraper.models import Artifact, Effect
+
 BASE_URL = "https://heroes.thelazy.net"
 PAGE_URL = f"{BASE_URL}/index.php/List_of_artifacts"
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "output"
@@ -21,12 +23,6 @@ IMAGE_DIR = OUTPUT_DIR / "images"
 USER_AGENT = "artifact-scraper/1.0 (https://heroes.thelazy.net research script)"
 DEFAULT_LIMIT = 10
 
-SKILL_KEYS = {
-    "attack": "attack",
-    "defense": "defense",
-    "power": "spellPower",
-    "knowledge": "knowledge",
-}
 SKILL_PATTERN = re.compile(r"([+-]\d+)\s*(Attack|Defense|Power|Knowledge)\s*skill", re.IGNORECASE)
 
 
@@ -57,30 +53,29 @@ def get_cell_lines(td):
     return lines
 
 
-def parse_effect_cell(td):
-    """Turn the Effect cell into a list of structured effect dicts.
+def parse_effect_cell(td) -> list[Effect]:
+    """Turn the Effect cell into a list of effects.
 
-    Lines matching "+N Attack/Defense/Power/Knowledge skill" become
-    {"type": "primary_skill", ...}; anything else is kept verbatim as
-    {"type": "text", "description": ...} so no information is lost.
+    All "+N Attack/Defense/Power/Knowledge skill" bonuses, even when spread over
+    several lines, are combined into a single leading "primary_skill" effect.
+    Anything else is kept verbatim as "text" effects so no information is lost.
     """
-    effects = []
+    skills: dict[str, int] = {}
+    text_effects = []
     for line in get_cell_lines(td):
-        skills = {}
-        for match in SKILL_PATTERN.finditer(line):
-            value = int(match.group(1))
-            key = SKILL_KEYS[match.group(2).lower()]
-            skills[key] = skills.get(key, 0) + value
-        remainder = SKILL_PATTERN.sub("", line)
-        remainder = re.sub(r"\s{2,}", " ", remainder).strip(" ,")
+        for value, skill in SKILL_PATTERN.findall(line):
+            key = skill.lower()
+            skills[key] = skills.get(key, 0) + int(value)
 
-        if skills:
-            effects.append({"type": "primary_skill", **skills})
-            if remainder:
-                effects.append({"type": "text", "description": remainder})
-        else:
-            effects.append({"type": "text", "description": line})
-    return effects
+        remainder = SKILL_PATTERN.sub("", line)
+        if remainder != line:
+            remainder = re.sub(r"\s{2,}", " ", remainder).strip(" ,")
+        if remainder:
+            text_effects.append(Effect(type="text", description=remainder))
+
+    if skills:
+        return [Effect(type="primary_skill", **skills), *text_effects]
+    return text_effects
 
 
 def parse_combo_cell(td):
@@ -88,7 +83,7 @@ def parse_combo_cell(td):
     return re.sub(r"\s+", " ", text).strip()
 
 
-def parse_row(tr):
+def parse_row(tr) -> tuple[Artifact, str, str] | None:
     tds = tr.find_all("td")
     if len(tds) < 7:
         return None
@@ -116,17 +111,17 @@ def parse_row(tr):
     cost_digits = re.sub(r"\D", "", tds[4].get_text(strip=True))
     cost = int(cost_digits) if cost_digits else None
 
-    artifact = {
-        "name": name,
-        "expansionId": expansion_id,
-        "slot": slot,
-        "class": artifact_class,
-        "cost": cost,
-        "effect": parse_effect_cell(tds[5]),
-        "combo": parse_combo_cell(tds[6]),
-        "url": url,
-        "imageFile": f"artifacts/{image_filename}",
-    }
+    artifact = Artifact(
+        name=name,
+        expansion_id=expansion_id,
+        slot=slot,
+        artifact_class=artifact_class,
+        cost=cost,
+        effect=parse_effect_cell(tds[5]),
+        combo=parse_combo_cell(tds[6]),
+        url=url,
+        image_file=f"{IMAGE_DIR.name}/{image_filename}",
+    )
     return artifact, image_url, image_filename
 
 
@@ -165,13 +160,13 @@ def main(limit=DEFAULT_LIMIT):
     table = soup.find("table")
     rows = table.find_all("tr")[1:][:limit]
 
-    items = []
+    artifacts: list[Artifact] = []
     for tr in rows:
         parsed = parse_row(tr)
         if parsed is None:
             continue
         artifact, image_url, image_filename = parsed
-        items.append(artifact)
+        artifacts.append(artifact)
 
         try:
             download_image(session, image_url, image_filename)
@@ -182,15 +177,15 @@ def main(limit=DEFAULT_LIMIT):
     output = {
         "artifacts": {
             "generatedOn": generated_on,
-            "count": len(items),
-            "items": items,
+            "count": len(artifacts),
+            "items": [artifact.to_dict() for artifact in artifacts],
         }
     }
     OUTPUT_JSON.write_text(
         json.dumps(output, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    print(f"Wrote {len(items)} artifacts to {OUTPUT_JSON}")
+    print(f"Wrote {len(artifacts)} artifacts to {OUTPUT_JSON}")
     print(f"Images saved under {IMAGE_DIR}")
 
 
