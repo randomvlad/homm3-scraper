@@ -21,9 +21,8 @@ BASE_URL = "https://heroes.thelazy.net"
 PAGE_URL = f"{BASE_URL}/index.php/List_of_artifacts"
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "output"
 OUTPUT_JSON = OUTPUT_DIR / "artifacts.json"
-IMAGE_DIR = OUTPUT_DIR / "images"
+IMAGE_DIR = OUTPUT_DIR / "images/artifacts"
 USER_AGENT = "artifact-scraper/1.0 (https://heroes.thelazy.net research script)"
-DEFAULT_LIMIT = 10
 
 logger = logging.getLogger(__name__)
 
@@ -136,6 +135,7 @@ def download_image(session, image_url, filename):
     resp = session.get(image_url, headers={"User-Agent": USER_AGENT}, timeout=30)
     resp.raise_for_status()
     dest.write_bytes(resp.content)
+    time.sleep(0.1)
 
 
 def parse_args():
@@ -143,11 +143,10 @@ def parse_args():
     parser.add_argument(
         "--limit",
         type=int,
-        default=DEFAULT_LIMIT,
-        help="maximum number of table rows to scrape and process (default: %(default)s)",
+        help="maximum number of table rows to scrape and process (default: all)",
     )
     args = parser.parse_args()
-    if args.limit < 1:
+    if args.limit is not None and args.limit < 1:
         parser.error("--limit must be at least 1")
     return args
 
@@ -160,7 +159,7 @@ def configure_logging():
     )
 
 
-def main(limit=DEFAULT_LIMIT):
+def main(limit=None):
     generated_on = datetime.now(timezone.utc).isoformat(timespec="seconds")
     IMAGE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -187,7 +186,6 @@ def main(limit=DEFAULT_LIMIT):
             download_image(session, image_url, image_filename)
         except requests.RequestException as exc:
             logger.warning("Failed to download %s: %s", image_url, exc)
-        time.sleep(0.1)
 
     output = {
         "artifacts": {
