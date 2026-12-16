@@ -1,4 +1,4 @@
-"""Data classes representing a scraped artifact and its effects."""
+"""Data classes representing scraped artifacts and external dwellings."""
 
 from __future__ import annotations
 
@@ -76,6 +76,62 @@ class Artifact:
             "cost": self.cost,
             "effect": [e.to_dict() for e in self.effect],
             "combo": self.combo,
+            "url": self.url,
+            "imageFile": self.image_file,
+        }
+
+
+@dataclass
+class DwellingUnit:
+    name: str
+    level: int
+    cost: str
+    growth: int
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> DwellingUnit:
+        return cls(
+            name=data["name"],
+            level=data["level"],
+            cost=data.get("cost", ""),
+            growth=data["growth"],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "level": self.level,
+            "cost": self.cost,
+            "growth": self.growth,
+        }
+
+
+@dataclass
+class ExternalDwelling:
+    name: str
+    guarded_by: str
+    town: str
+    units: list[DwellingUnit] = field(default_factory=list)
+    url: str = ""
+    image_file: str = ""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> ExternalDwelling:
+        return cls(
+            name=data["name"],
+            guarded_by=data.get("guardedBy", ""),
+            town=data.get("town", ""),
+            units=[DwellingUnit.from_dict(u) for u in data.get("units", [])],
+            url=data.get("url", ""),
+            image_file=data.get("imageFile", ""),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "guardedBy": self.guarded_by,
+            "town": self.town,
+            "units": [u.to_dict() for u in self.units],
             "url": self.url,
             "imageFile": self.image_file,
         }

@@ -1,0 +1,91 @@
+{
+  "artifacts": {
+    "items": [
+      {
+        "name": "Centaur's Axe",
+        "expansionId": "1",
+        "slot": "Weapon",
+        "class": "Treasure",
+        "cost": 2000,
+        "effect": [
+          {
+            "type": "primary_skill",
+            "attack": 2
+          }
+        ],
+        "combo": "",
+        "url": "https://heroes.thelazy.net/index.php/Centaur%27s_Axe",
+        "imageFile": "images/Artifact_Centaur's_Axe.gif"
+      }
+    ]
+  },
+  "externalDwellings": {
+    "generatedOn": "2026-12-12T01:47:09+00:00",
+    "count": 2,
+    "items": [
+      {
+        "name": "Guardhouse",
+        "town": "Castle",
+        "guardedBy": "",
+        "units": [
+          {
+            "name": "Pikeman",
+            "level": 1,
+            "cost": "Free",
+            "growth": 14
+          }
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Guardhouse",
+        "imageFile": "images/externalDwellings/Guardhouse-dwelling.webp"
+      },
+      {
+        "name": "Dragon Cliffs",
+        "town": "Rampart",
+        "guardedBy": "Green Dragon x 3",
+        "units": [
+          {
+            "name": "Green Dragon",
+            "level": 7,
+            "cost": "2400 gold, 1 crystal",
+            "growth": 1
+          }
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Dragon_Cliffs",
+        "imageFile": "images/externalDwellings/Dragon_Cliffs-dwelling.webp"
+      },
+      {
+        "name": "Golem Factory",
+        "guardedBy": "Gold Golem x 9, Diamond Golem x 6",
+        "town": "Neutral",
+        "units": [
+          {
+            "name": "Stone Golem",
+            "level": 3,
+            "cost": "150 gold",
+            "growth": 6
+          },
+          {
+            "name": "Iron Golem",
+            "level": 3,
+            "cost": "200 gold",
+            "growth": 6
+          },
+          {
+            "name": "Gold Golem",
+            "level": 5,
+            "cost": "500 gold",
+            "growth": 3
+          },
+          {
+            "name": "Diamond Golem",
+            "level": 6,
+            "cost": "750 gold",
+            "growth": 2
+          }
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Golem_Factory",
+        "imageFile": "images/externalDwellings/Golem_Factory-dwelling.webp"
+      }
+    ]
+  }
+}
