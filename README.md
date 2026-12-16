@@ -52,7 +52,7 @@ Each file has one top-level key (`artifacts` or `externalDwellings`) holding `ge
   "effect": [{ "type": "primary_skill", "attack": 2 }],
   "combo": "",
   "url": "https://heroes.thelazy.net/index.php/Centaur%27s_Axe",
-  "imageFile": "artifacts/Artifact_Centaur's_Axe.gif"
+  "imageFile": "images/artifacts/Artifact_Centaur's_Axe.gif"
 }
 ```
 
@@ -60,7 +60,7 @@ Each file has one top-level key (`artifacts` or `externalDwellings`) holding `ge
 - `cost`: gold, or `null` if the wiki lists none
 - `effect`: `primary_skill` entries combine all attack, defense, power and knowledge bonuses, omitting zeros; `text` entries hold any other effect in `description`
 - `combo`: the wiki's note on combination artifacts, e.g. `Part of Armor of the Damned`
-- `imageFile`: relative to `output/images/`
+- `imageFile`: relative to `output/`
 
 ### External dwelling
 

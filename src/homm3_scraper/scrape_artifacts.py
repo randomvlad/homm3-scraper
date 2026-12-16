@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Scrape the HoMM3 artifact list from heroes.thelazy.net into output/artifacts.json,
-and download each artifact's image into output/images."""
+and download each artifact's image into output/images/artifacts."""
 
 import argparse
 import json
@@ -123,7 +123,7 @@ def parse_row(tr) -> tuple[Artifact, str, str] | None:
         effect=parse_effect_cell(tds[5]),
         combo=parse_combo_cell(tds[6]),
         url=url,
-        image_file=f"{IMAGE_DIR.name}/{image_filename}",
+        image_file=f"{IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()}/{image_filename}",
     )
     return artifact, image_url, image_filename
 
