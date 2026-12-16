@@ -1,3 +1,5 @@
+![homm3-scraper: Heroes of Might and Magic III wiki data scraper](docs/banner.webp)
+
 # homm3-scraper
 
 Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https://heroes.thelazy.net) into JSON, along with the matching images.
