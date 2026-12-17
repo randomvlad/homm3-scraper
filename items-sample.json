@@ -87,5 +87,66 @@
         "imageFile": "images/externalDwellings/Golem_Factory-dwelling.webp"
       }
     ]
+  },
+  "adventureMapObjects": {
+    "generatedOn": "2026-12-17T01:47:09+00:00",
+    "count": 5,
+    "items": [
+      {
+        "name": "Abandoned Mine",
+        "description": "Guarded by 100-245 Troglodytes. After being released works as a random mine (except Sawmill). Up to 7 stacks of units can be left inside of it. Combat taking place in Abandoned Mine will always use subterranean terrain with all native terrain bonuses.",
+        "url": "https://heroes.thelazy.net/index.php/Abandoned_Mine",
+        "imageFiles": [
+          "images/adventureMapObjects/Abandoned_Mine_9in1.webp"
+        ],
+        "visitingSchemeImageFiles": [
+          "images/adventureMapObjects/Abandoned_Mine_(vs).png"
+        ]
+      },
+      {
+        "name": "Black Market",
+        "description": "Enables visiting hero to buy artifacts for 2.5x the basic price. Each Black Market generates a random set of 3x Treasure Artifact, 3x Minor Artifact and 1x Major Artifact. Once for a game.",
+        "url": "https://heroes.thelazy.net/index.php/Black_Market",
+        "imageFiles": [
+          "images/adventureMapObjects/Black_Market.webp"
+        ],
+        "visitingSchemeImageFiles": [
+          "images/adventureMapObjects/Black_Market_%28vs%29.png"
+        ]
+      },
+      {
+        "name": "Cyclops Stockpile",
+        "description": "A creature bank guarded by:\n30% : Cyclops x20 for x4 of all resources except Gold\n30% : Cyclops x30 for x6 of all resources except Gold\n30% : Cyclops x40 for x8 of all resources except Gold\n10% : Cyclops x50 for x10 of all resources except Gold\n50% probability for 1/5 of the guards to be Cyclops Kings.",
+        "url": "https://heroes.thelazy.net/index.php/Cyclops_Stockpile",
+        "imageFiles": [
+          "images/adventureMapObjects/Cyclops_Stockpile.webp"
+        ],
+        "visitingSchemeImageFiles": [
+          "images/adventureMapObjects/Cyclops_Stockpile_%28vs%29.png"
+        ]
+      },
+      {
+        "name": "School of Magic",
+        "description": "A hero may gain either +1 to spell power or +1 to knowledge for a cost of 1000 Gold.",
+        "url": "https://heroes.thelazy.net/index.php/School_of_Magic",
+        "imageFiles": [
+          "images/adventureMapObjects/School_of_Magic.webp",
+          "images/adventureMapObjects/School%20of%20Magic%20(water).webp"
+        ],
+        "visitingSchemeImageFiles": [
+          "images/adventureMapObjects/School_of_Magic_%28vs%29.png",
+          "images/adventureMapObjects/School_of_Magic_%28water%29_%28vs%29.png"
+        ]
+      },
+      {
+        "name": "Resource Wood",
+        "description": "Gives 5-10 Wood. Disappears after being visited.",
+        "url": "https://heroes.thelazy.net/index.php/Resources",
+        "imageFiles": [
+          "images/adventureMapObjects/Resource_wood.webp"
+        ],
+        "visitingSchemeImageFiles": []
+      }
+    ]
   }
 }
