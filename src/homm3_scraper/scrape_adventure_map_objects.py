@@ -33,6 +33,8 @@ IGNORED = {
 }
 # Object name on the wiki -> name to save.
 RENAMED = {"Hill Fort (New)": "Hill Fort"}
+# Suffix the wiki adds to names shared with another page, e.g. "Scholar (Adventure Map)".
+WIKI_SUFFIX = re.compile(r" \(adventure map\)$", re.IGNORECASE)
 # A single row covering all 7 resources, which is expanded into one object for each.
 RESOURCES = "Resources"
 
@@ -220,7 +222,8 @@ def main(limit=None):
             continue
 
         for map_object in row_objects:
-            map_object.name = RENAMED.get(map_object.name, map_object.name)
+            name = WIKI_SUFFIX.sub("", map_object.name)
+            map_object.name = RENAMED.get(name, name)
             key = (map_object.name, map_object.description)
             if key in objects:
                 merge_images(objects[key], map_object)
