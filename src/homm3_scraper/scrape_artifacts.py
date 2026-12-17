@@ -6,8 +6,6 @@ import argparse
 import json
 import logging
 import re
-import sys
-import time
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,13 +14,19 @@ import requests
 from bs4 import BeautifulSoup
 
 from homm3_scraper.models import Artifact, Effect
+from homm3_scraper.wiki import (
+    BASE_URL,
+    OUTPUT_DIR,
+    USER_AGENT,
+    configure_logging,
+    download_image,
+)
 
-BASE_URL = "https://heroes.thelazy.net"
 PAGE_URL = f"{BASE_URL}/index.php/List_of_artifacts"
-OUTPUT_DIR = Path(__file__).resolve().parents[2] / "output"
 OUTPUT_JSON = OUTPUT_DIR / "artifacts.json"
-IMAGE_DIR = OUTPUT_DIR / "images/artifacts"
-USER_AGENT = "artifact-scraper/1.0 (https://heroes.thelazy.net research script)"
+IMAGE_DIR = OUTPUT_DIR / "images" / "artifacts"
+# Image paths in the JSON are relative to the output directory.
+IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
 
 COLUMNS = ("Artifact", "Slot", "Class", "Cost", "Effect", "Combination")
 
@@ -97,8 +101,8 @@ def parse_combo_cell(td):
     return re.sub(r"\s+", " ", text).strip()
 
 
-def parse_row(tr, columns) -> tuple[Artifact, str, str]:
-    """Parse a row into its artifact, the image URL and the image filename."""
+def parse_row(tr, columns) -> tuple[Artifact, str]:
+    """Parse a row into its artifact and the image URL."""
     tds = tr.find_all("td", recursive=False)
     artifact_td, slot_td, class_td, cost_td, effect_td, combo_td = (
         tds[columns[column]] for column in COLUMNS
@@ -112,9 +116,8 @@ def parse_row(tr, columns) -> tuple[Artifact, str, str]:
     link = next((a for a in links if a.get_text(strip=True)), links[-1])
 
     name = link.get_text(strip=True)
-    url = BASE_URL + link["href"]
-    image_url = BASE_URL + img["src"]
-    image_filename = urllib.parse.unquote(Path(img["src"]).name)
+    image_path = img["src"]
+    image_filename = Path(urllib.parse.unquote(image_path)).name
 
     slot = slot_td.get_text(strip=True)
     artifact_class = class_td.get_text(strip=True)
@@ -129,20 +132,10 @@ def parse_row(tr, columns) -> tuple[Artifact, str, str]:
         cost=cost,
         effect=parse_effect_cell(effect_td),
         combo=parse_combo_cell(combo_td),
-        url=url,
-        image_file=f"{IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()}/{image_filename}",
+        url=urllib.parse.urljoin(BASE_URL, link["href"]),
+        image_file=f"{IMAGE_PATH}/{image_filename}",
     )
-    return artifact, image_url, image_filename
-
-
-def download_image(session, image_url, filename):
-    dest = IMAGE_DIR / filename
-    if dest.exists():
-        return
-    resp = session.get(image_url, headers={"User-Agent": USER_AGENT}, timeout=30)
-    resp.raise_for_status()
-    dest.write_bytes(resp.content)
-    time.sleep(0.1)
+    return artifact, urllib.parse.urljoin(BASE_URL, image_path)
 
 
 def parse_args():
@@ -156,14 +149,6 @@ def parse_args():
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be at least 1")
     return args
-
-
-def configure_logging():
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(message)s",
-        stream=sys.stdout,
-    )
 
 
 def main(limit=None):
@@ -180,17 +165,13 @@ def main(limit=None):
     artifacts: list[Artifact] = []
     for number, tr in enumerate(rows, start=1):
         try:
-            artifact, image_url, image_filename = parse_row(tr, columns)
+            artifact, image_url = parse_row(tr, columns)
         except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
         artifacts.append(artifact)
         logger.info("[PROCESSED #%s] %s", number, artifact.name)
-
-        try:
-            download_image(session, image_url, image_filename)
-        except requests.RequestException as exc:
-            logger.warning("Failed to download %s: %s", image_url, exc)
+        download_image(session, image_url, OUTPUT_DIR / artifact.image_file)
 
     output = {
         "artifacts": {

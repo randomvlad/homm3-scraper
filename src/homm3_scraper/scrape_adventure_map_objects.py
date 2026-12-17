@@ -16,8 +16,14 @@ import requests
 from bs4 import BeautifulSoup
 
 from homm3_scraper.models import AdventureMapObject
-from homm3_scraper.scrape_artifacts import BASE_URL, OUTPUT_DIR, USER_AGENT, configure_logging
-from homm3_scraper.scrape_external_dwellings import EDITION_ICONS, download_image
+from homm3_scraper.scrape_external_dwellings import EDITION_ICONS
+from homm3_scraper.wiki import (
+    BASE_URL,
+    OUTPUT_DIR,
+    USER_AGENT,
+    configure_logging,
+    download_image,
+)
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_adventure_map_objects"
 OUTPUT_JSON = OUTPUT_DIR / "adventureMapObjects.json"
@@ -270,10 +276,7 @@ def merge_images(target: AdventureMapObject, other: AdventureMapObject):
 
 def download_images(session, map_object: AdventureMapObject, image_urls: dict[str, str]):
     for image_file in map_object.image_files + map_object.visiting_scheme_image_files:
-        try:
-            download_image(session, image_urls[image_file], OUTPUT_DIR / image_file)
-        except requests.RequestException as exc:
-            logger.warning("Failed to download %s: %s", image_urls[image_file], exc)
+        download_image(session, image_urls[image_file], OUTPUT_DIR / image_file)
 
 
 def parse_args():

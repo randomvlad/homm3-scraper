@@ -7,7 +7,6 @@ import argparse
 import json
 import logging
 import re
-import time
 import urllib.parse
 from datetime import datetime, timezone
 from pathlib import Path
@@ -16,11 +15,19 @@ import requests
 from bs4 import BeautifulSoup
 
 from homm3_scraper.models import DwellingUnit, ExternalDwelling
-from homm3_scraper.scrape_artifacts import BASE_URL, OUTPUT_DIR, USER_AGENT, configure_logging
+from homm3_scraper.wiki import (
+    BASE_URL,
+    OUTPUT_DIR,
+    USER_AGENT,
+    configure_logging,
+    download_image,
+)
 
 PAGE_URL = f"{BASE_URL}/index.php/Creature_dwelling"
 OUTPUT_JSON = OUTPUT_DIR / "externalDwellings.json"
 IMAGE_DIR = OUTPUT_DIR / "images" / "externalDwellings"
+# Image paths in the JSON are relative to the output directory.
+IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
 
 COLUMNS = ("Town", "Dwelling", "Guards", "Unit", "Level", "Growth", "Unit cost")
 # Icons marking which edition a stat applies to.
@@ -49,7 +56,7 @@ CORRECTIONS = {
                 DwellingUnit(name="Diamond Golem", level=6, cost="750 gold", growth=2),
             ],
             url=f"{BASE_URL}/index.php/Golem_Factory",
-            image_file="images/externalDwellings/Golem_Factory-dwelling.webp",
+            image_file=f"{IMAGE_PATH}/Golem_Factory-dwelling.webp",
         ),
     ]
 }
@@ -172,18 +179,9 @@ def parse_row(tr, columns) -> tuple[ExternalDwelling, str]:
         town=parse_town(town_td),
         units=units,
         url=urllib.parse.urljoin(BASE_URL, link["href"]),
-        image_file=f"{IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()}/{image_filename}",
+        image_file=f"{IMAGE_PATH}/{image_filename}",
     )
     return dwelling, urllib.parse.urljoin(BASE_URL, image_path)
-
-
-def download_image(session, image_url, dest):
-    if dest.exists():
-        return
-    resp = session.get(image_url, headers={"User-Agent": USER_AGENT}, timeout=30)
-    resp.raise_for_status()
-    dest.write_bytes(resp.content)
-    time.sleep(0.1)
 
 
 def parse_args():
@@ -227,11 +225,7 @@ def main(limit=None):
         else:
             dwellings.append(dwelling)
             logger.info("[PROCESSED #%s] %s", number, dwelling.name)
-
-        try:
-            download_image(session, image_url, OUTPUT_DIR / dwelling.image_file)
-        except requests.RequestException as exc:
-            logger.warning("Failed to download %s: %s", image_url, exc)
+        download_image(session, image_url, OUTPUT_DIR / dwelling.image_file)
 
     dwellings.extend(corrected.values())
 
