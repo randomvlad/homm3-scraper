@@ -1,37 +1,30 @@
-#!/usr/bin/env python3
 """Scrape the HoMM3 external dwellings from heroes.thelazy.net into
 output/externalDwellings.json, and download each dwelling's image into
 output/images/externalDwellings."""
 
-import argparse
-import json
 import logging
 import re
 import urllib.parse
-from datetime import datetime, timezone
 from pathlib import Path
-
-import requests
-from bs4 import BeautifulSoup
 
 from homm3_scraper.models import DwellingUnit, ExternalDwelling
 from homm3_scraper.wiki import (
     BASE_URL,
+    EDITION_ICONS,
     OUTPUT_DIR,
-    USER_AGENT,
-    configure_logging,
+    PARSE_ERRORS,
+    Dataset,
     download_image,
+    fetch_soup,
+    find_table,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/Creature_dwelling"
-OUTPUT_JSON = OUTPUT_DIR / "externalDwellings.json"
 IMAGE_DIR = OUTPUT_DIR / "images" / "externalDwellings"
 # Image paths in the JSON are relative to the output directory.
 IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
 
 COLUMNS = ("Town", "Dwelling", "Guards", "Unit", "Level", "Growth", "Unit cost")
-# Icons marking which edition a stat applies to.
-EDITION_ICONS = {"Horn of the Abyss", "The Shadow of Death"}
 
 # Incorrect table rows to ignore, as (dwelling name, town).
 IGNORED = {
@@ -62,15 +55,6 @@ CORRECTIONS = {
 }
 
 logger = logging.getLogger(__name__)
-
-
-def find_dwelling_table(soup):
-    """Return the dwelling table and a mapping of column name to cell index."""
-    for table in soup.select("table.wikitable"):
-        headers = [th.get_text(strip=True) for th in table.find("tr").find_all("th")]
-        if all(column in headers for column in COLUMNS):
-            return table, {column: headers.index(column) for column in COLUMNS}
-    raise ValueError(f"No table with columns {', '.join(COLUMNS)} found at {PAGE_URL}")
 
 
 def get_cell_lines(td) -> list[str]:
@@ -184,28 +168,8 @@ def parse_row(tr, columns) -> tuple[ExternalDwelling, str]:
     return dwelling, urllib.parse.urljoin(BASE_URL, image_path)
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--limit",
-        type=int,
-        help="maximum number of table rows to scrape and process (default: all)",
-    )
-    args = parser.parse_args()
-    if args.limit is not None and args.limit < 1:
-        parser.error("--limit must be at least 1")
-    return args
-
-
-def main(limit=None):
-    generated_on = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    IMAGE_DIR.mkdir(parents=True, exist_ok=True)
-
-    session = requests.Session()
-    resp = session.get(PAGE_URL, headers={"User-Agent": USER_AGENT}, timeout=30)
-    resp.raise_for_status()
-
-    table, columns = find_dwelling_table(BeautifulSoup(resp.text, "html.parser"))
+def scrape(session, limit=None) -> list[ExternalDwelling]:
+    table, columns = find_table(fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL)
     rows = table.find_all("tr")[1:][:limit]
 
     dwellings: list[ExternalDwelling] = []
@@ -213,7 +177,7 @@ def main(limit=None):
     for number, tr in enumerate(rows, start=1):
         try:
             dwelling, image_url = parse_row(tr, columns)
-        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+        except PARSE_ERRORS as exc:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
         if (dwelling.name, dwelling.town) in IGNORED:
@@ -228,23 +192,13 @@ def main(limit=None):
         download_image(session, image_url, OUTPUT_DIR / dwelling.image_file)
 
     dwellings.extend(corrected.values())
-
-    output = {
-        "externalDwellings": {
-            "generatedOn": generated_on,
-            "count": len(dwellings),
-            "items": [dwelling.to_dict() for dwelling in dwellings],
-        }
-    }
-    OUTPUT_JSON.write_text(
-        json.dumps(output, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    logger.info("Wrote %d external dwellings to %s", len(dwellings), OUTPUT_JSON)
-    logger.info("Images saved under %s", IMAGE_DIR)
+    return dwellings
 
 
-if __name__ == "__main__":
-    args = parse_args()
-    configure_logging()
-    main(limit=args.limit)
+DATASET = Dataset(
+    name="external-dwellings",
+    label="external dwellings",
+    json_key="externalDwellings",
+    image_dir=IMAGE_DIR,
+    scrape=scrape,
+)

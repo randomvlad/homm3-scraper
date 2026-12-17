@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from homm3-scraper!")
+"""Scrapes Heroes of Might and Magic III data from heroes.thelazy.net."""

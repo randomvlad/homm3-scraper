@@ -1,0 +1,86 @@
+"""Scrape Heroes of Might and Magic III data from heroes.thelazy.net into output/, along
+with the matching images."""
+
+import argparse
+import logging
+from datetime import UTC, datetime
+
+import requests
+
+from homm3_scraper import (
+    scrape_adventure_map_objects,
+    scrape_artifacts,
+    scrape_external_dwellings,
+)
+from homm3_scraper.wiki import Dataset, configure_logging, write_output
+
+ALL = "all"
+DATASETS = {
+    dataset.name: dataset
+    for dataset in (
+        scrape_artifacts.DATASET,
+        scrape_external_dwellings.DATASET,
+        scrape_adventure_map_objects.DATASET,
+    )
+}
+
+logger = logging.getLogger(__name__)
+
+
+def parse_args(argv=None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="homm3-scraper", description=__doc__)
+    parser.add_argument(
+        "datasets",
+        nargs="*",
+        metavar="DATASET",
+        help=f"datasets to scrape: {ALL} (default), {', '.join(DATASETS)}",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        help="maximum number of table rows to scrape and process per dataset (default: all)",
+    )
+    args = parser.parse_args(argv)
+
+    unknown = [name for name in args.datasets if name != ALL and name not in DATASETS]
+    if unknown:
+        parser.error(
+            f"unknown dataset {', '.join(unknown)} (choose from {ALL}, {', '.join(DATASETS)})"
+        )
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit must be at least 1")
+
+    # In the order given, without duplicates; "all" or none at all means every dataset.
+    if not args.datasets or ALL in args.datasets:
+        args.datasets = list(DATASETS)
+    args.datasets = [DATASETS[name] for name in dict.fromkeys(args.datasets)]
+    return args
+
+
+def run(dataset: Dataset, session, limit):
+    generated_on = datetime.now(UTC).isoformat(timespec="seconds")
+    dataset.image_dir.mkdir(parents=True, exist_ok=True)
+    items = dataset.scrape(session, limit)
+    write_output(dataset, items, generated_on)
+
+
+def main(argv=None) -> int:
+    """Scrape the datasets named on the command line. Return the exit code: 1 if any
+    dataset failed, else 0."""
+    args = parse_args(argv)
+    configure_logging()
+
+    failed = []
+    session = requests.Session()
+    for dataset in args.datasets:
+        logger.info("Scraping %s", dataset.label)
+        try:
+            run(dataset, session, args.limit)
+        except Exception:
+            logger.exception("Failed to scrape %s", dataset.label)
+            failed.append(dataset.name)
+
+    if failed:
+        logger.error("Failed datasets: %s", ", ".join(failed))
+        return 1
+    return 0

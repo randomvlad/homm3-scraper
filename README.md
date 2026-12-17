@@ -8,8 +8,9 @@ Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https:/
 | --- | --- | --- |
 | Artifacts | [List of artifacts](https://heroes.thelazy.net/index.php/List_of_artifacts) | 156 |
 | External dwellings | [Creature dwelling](https://heroes.thelazy.net/index.php/Creature_dwelling) | 106 |
+| Adventure map objects | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 180 |
 
-Both include Horn of the Abyss content. Item counts are as of December 2026.
+All include Horn of the Abyss content. Item counts are as of December 2026.
 
 ## Usage
 
@@ -17,11 +18,16 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.14+.
 
 ```sh
 uv sync
-uv run python -m homm3_scraper.scrape_artifacts
-uv run python -m homm3_scraper.scrape_external_dwellings
+uv run homm3-scraper                                # all datasets
+uv run homm3-scraper artifacts                      # one dataset
+uv run homm3-scraper artifacts external-dwellings   # several
 ```
 
-Pass `--limit N` to process only the first N table rows, which is handy for a quick test.
+Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`. `uv run python -m homm3_scraper` works the same way.
+
+Pass `--limit N` to process only the first N table rows of each dataset, which is handy for a quick test.
+
+If a dataset fails, the others still run, and the command exits with status 1.
 
 Results are written to `output/`, which is git-ignored:
 
@@ -29,16 +35,18 @@ Results are written to `output/`, which is git-ignored:
 output/
 ├── artifacts.json
 ├── externalDwellings.json
+├── adventureMapObjects.json
 └── images/
     ├── artifacts/
-    └── externalDwellings/
+    ├── externalDwellings/
+    └── adventureMapObjects/
 ```
 
-Each run overwrites the JSON file. Images that already exist are not downloaded again, so delete them to force a refresh.
+Each run overwrites the JSON file of each dataset it scrapes. Images that already exist are not downloaded again, so delete them to force a refresh.
 
 ## Data format
 
-Each file has one top-level key (`artifacts` or `externalDwellings`) holding `generatedOn` (UTC timestamp), `count` and `items`.
+Each file has one top-level key (`artifacts`, `externalDwellings` or `adventureMapObjects`) holding `generatedOn` (UTC timestamp), `count` and `items`.
 
 ### Artifact
 
@@ -80,6 +88,25 @@ Each file has one top-level key (`artifacts` or `externalDwellings`) holding `ge
 - `imageFile`: relative to `output/`
 
 Where stats differ between editions, the Horn of the Abyss values are used. A few wiki rows known to be wrong are skipped or replaced; see `IGNORED` and `CORRECTIONS` in [`scrape_external_dwellings.py`](src/homm3_scraper/scrape_external_dwellings.py).
+
+### Adventure map object
+
+```json
+{
+  "name": "Cartographer",
+  "environment": "Land",
+  "description": "Reveal all the land tiles for a cost of 10,000 Gold.",
+  "url": "https://heroes.thelazy.net/index.php/Cartographer",
+  "imageFiles": ["images/adventureMapObjects/Cartographer.webp"],
+  "visitingSchemeImageFiles": ["images/adventureMapObjects/Cartographer_(vs).png"]
+}
+```
+
+- `environment`: `Land`, `Water` or `Subterranean`; an object found in several environments has one item for each
+- `description`: Horn of the Abyss text, with a newline between lines
+- `imageFiles`, `visitingSchemeImageFiles`: relative to `output/`
+
+Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAMED` and `REPLACEMENTS` in [`scrape_adventure_map_objects.py`](src/homm3_scraper/scrape_adventure_map_objects.py).
 
 ## Credits
 

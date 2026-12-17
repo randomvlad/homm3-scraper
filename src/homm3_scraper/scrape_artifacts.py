@@ -1,29 +1,25 @@
-#!/usr/bin/env python3
 """Scrape the HoMM3 artifact list from heroes.thelazy.net into output/artifacts.json,
 and download each artifact's image into output/images/artifacts."""
 
-import argparse
-import json
 import logging
 import re
 import urllib.parse
-from datetime import datetime, timezone
 from pathlib import Path
 
-import requests
 from bs4 import BeautifulSoup
 
 from homm3_scraper.models import Artifact, Effect
 from homm3_scraper.wiki import (
     BASE_URL,
     OUTPUT_DIR,
-    USER_AGENT,
-    configure_logging,
+    PARSE_ERRORS,
+    Dataset,
     download_image,
+    fetch_soup,
+    find_table,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_artifacts"
-OUTPUT_JSON = OUTPUT_DIR / "artifacts.json"
 IMAGE_DIR = OUTPUT_DIR / "images" / "artifacts"
 # Image paths in the JSON are relative to the output directory.
 IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
@@ -33,15 +29,6 @@ COLUMNS = ("Artifact", "Slot", "Class", "Cost", "Effect", "Combination")
 logger = logging.getLogger(__name__)
 
 SKILL_PATTERN = re.compile(r"([+-]\d+)\s*(Attack|Defense|Power|Knowledge)\s*skill", re.IGNORECASE)
-
-
-def find_artifact_table(soup):
-    """Return the artifact table and a mapping of column name to cell index."""
-    for table in soup.select("table.sortable"):
-        headers = [th.get_text(strip=True) for th in table.find("tr").find_all("th")]
-        if all(column in headers for column in COLUMNS):
-            return table, {column: headers.index(column) for column in COLUMNS}
-    raise ValueError(f"No table with columns {', '.join(COLUMNS)} found at {PAGE_URL}")
 
 
 def get_cell_lines(td):
@@ -138,57 +125,29 @@ def parse_row(tr, columns) -> tuple[Artifact, str]:
     return artifact, urllib.parse.urljoin(BASE_URL, image_path)
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--limit",
-        type=int,
-        help="maximum number of table rows to scrape and process (default: all)",
+def scrape(session, limit=None) -> list[Artifact]:
+    table, columns = find_table(
+        fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL, selector="table.sortable"
     )
-    args = parser.parse_args()
-    if args.limit is not None and args.limit < 1:
-        parser.error("--limit must be at least 1")
-    return args
-
-
-def main(limit=None):
-    generated_on = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    IMAGE_DIR.mkdir(parents=True, exist_ok=True)
-
-    session = requests.Session()
-    resp = session.get(PAGE_URL, headers={"User-Agent": USER_AGENT}, timeout=30)
-    resp.raise_for_status()
-
-    table, columns = find_artifact_table(BeautifulSoup(resp.text, "html.parser"))
     rows = table.find_all("tr")[1:][:limit]
 
     artifacts: list[Artifact] = []
     for number, tr in enumerate(rows, start=1):
         try:
             artifact, image_url = parse_row(tr, columns)
-        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+        except PARSE_ERRORS as exc:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
         artifacts.append(artifact)
         logger.info("[PROCESSED #%s] %s", number, artifact.name)
         download_image(session, image_url, OUTPUT_DIR / artifact.image_file)
-
-    output = {
-        "artifacts": {
-            "generatedOn": generated_on,
-            "count": len(artifacts),
-            "items": [artifact.to_dict() for artifact in artifacts],
-        }
-    }
-    OUTPUT_JSON.write_text(
-        json.dumps(output, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    logger.info("Wrote %d artifacts to %s", len(artifacts), OUTPUT_JSON)
-    logger.info("Images saved under %s", IMAGE_DIR)
+    return artifacts
 
 
-if __name__ == "__main__":
-    args = parse_args()
-    configure_logging()
-    main(limit=args.limit)
+DATASET = Dataset(
+    name="artifacts",
+    label="artifacts",
+    json_key="artifacts",
+    image_dir=IMAGE_DIR,
+    scrape=scrape,
+)

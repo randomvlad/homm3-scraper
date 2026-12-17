@@ -1,32 +1,26 @@
-#!/usr/bin/env python3
 """Scrape the HoMM3 adventure map objects from heroes.thelazy.net into
 output/adventureMapObjects.json, and download each object's images and visiting
 schemes into output/images/adventureMapObjects."""
 
-import argparse
-import json
 import logging
 import re
 import urllib.parse
 from dataclasses import replace
-from datetime import datetime, timezone
 from pathlib import Path
 
-import requests
-from bs4 import BeautifulSoup
-
 from homm3_scraper.models import AdventureMapObject
-from homm3_scraper.scrape_external_dwellings import EDITION_ICONS
 from homm3_scraper.wiki import (
     BASE_URL,
+    EDITION_ICONS,
     OUTPUT_DIR,
-    USER_AGENT,
-    configure_logging,
+    PARSE_ERRORS,
+    Dataset,
     download_image,
+    fetch_soup,
+    find_table,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_adventure_map_objects"
-OUTPUT_JSON = OUTPUT_DIR / "adventureMapObjects.json"
 IMAGE_DIR = OUTPUT_DIR / "images" / "adventureMapObjects"
 # Image paths in the JSON are relative to the output directory.
 IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
@@ -111,15 +105,6 @@ ARTIFACT_CLASSES = {
 ICON = "\0"
 
 logger = logging.getLogger(__name__)
-
-
-def find_object_table(soup):
-    """Return the object table and a mapping of column name to cell index."""
-    for table in soup.select("table.wikitable"):
-        headers = [th.get_text(strip=True) for th in table.find("tr").find_all("th")]
-        if all(column in headers for column in COLUMNS):
-            return table, {column: headers.index(column) for column in COLUMNS}
-    raise ValueError(f"No table with columns {', '.join(COLUMNS)} found at {PAGE_URL}")
 
 
 def parse_images(td) -> dict[str, str]:
@@ -279,28 +264,8 @@ def download_images(session, map_object: AdventureMapObject, image_urls: dict[st
         download_image(session, image_urls[image_file], OUTPUT_DIR / image_file)
 
 
-def parse_args():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--limit",
-        type=int,
-        help="maximum number of table rows to scrape and process (default: all)",
-    )
-    args = parser.parse_args()
-    if args.limit is not None and args.limit < 1:
-        parser.error("--limit must be at least 1")
-    return args
-
-
-def main(limit=None):
-    generated_on = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    IMAGE_DIR.mkdir(parents=True, exist_ok=True)
-
-    session = requests.Session()
-    resp = session.get(PAGE_URL, headers={"User-Agent": USER_AGENT}, timeout=30)
-    resp.raise_for_status()
-
-    table, columns = find_object_table(BeautifulSoup(resp.text, "html.parser"))
+def scrape(session, limit=None) -> list[AdventureMapObject]:
+    table, columns = find_table(fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL)
     rows = table.find_all("tr")[1:][:limit]
 
     # Keyed by name, environment and description: "Boat" has a row for each edition,
@@ -313,7 +278,7 @@ def main(limit=None):
                 logger.info("[IGNORED #%s] %s", number, parsed.name)
                 continue
             row_objects = expand_resources(parsed) if parsed.name == RESOURCES else [parsed]
-        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+        except PARSE_ERRORS as exc:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
 
@@ -338,22 +303,13 @@ def main(limit=None):
                 )
                 download_images(session, map_object, image_urls)
 
-    output = {
-        "adventureMapObjects": {
-            "generatedOn": generated_on,
-            "count": len(objects),
-            "items": [map_object.to_dict() for map_object in objects.values()],
-        }
-    }
-    OUTPUT_JSON.write_text(
-        json.dumps(output, indent=2, ensure_ascii=False) + "\n",
-        encoding="utf-8",
-    )
-    logger.info("Wrote %d adventure map objects to %s", len(objects), OUTPUT_JSON)
-    logger.info("Images saved under %s", IMAGE_DIR)
+    return list(objects.values())
 
 
-if __name__ == "__main__":
-    args = parse_args()
-    configure_logging()
-    main(limit=args.limit)
+DATASET = Dataset(
+    name="adventure-map-objects",
+    label="adventure map objects",
+    json_key="adventureMapObjects",
+    image_dir=IMAGE_DIR,
+    scrape=scrape,
+)
