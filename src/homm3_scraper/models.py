@@ -141,6 +141,7 @@ class ExternalDwelling:
 class AdventureMapObject:
     name: str
     description: str
+    environment: str = "Land"
     url: str = ""
     image_files: list[str] = field(default_factory=list)
     visiting_scheme_image_files: list[str] = field(default_factory=list)
@@ -150,6 +151,7 @@ class AdventureMapObject:
         return cls(
             name=data["name"],
             description=data.get("description", ""),
+            environment=data.get("environment", "Land"),
             url=data.get("url", ""),
             image_files=list(data.get("imageFiles", [])),
             visiting_scheme_image_files=list(data.get("visitingSchemeImageFiles", [])),
@@ -158,6 +160,7 @@ class AdventureMapObject:
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
+            "environment": self.environment,
             "description": self.description,
             "url": self.url,
             "imageFiles": self.image_files,

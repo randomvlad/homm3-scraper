@@ -134,10 +134,10 @@
         "description": "A hero may gain either +1 to spell power or +1 to knowledge for a cost of 1000 Gold.",
         "url": "https://heroes.thelazy.net/index.php/School_of_Magic",
         "imageFiles": [
-          "images/adventureMapObjects/School_of_Magic.webp",
+          "images/adventureMapObjects/School_of_Magic.webp"
         ],
         "visitingSchemeImageFiles": [
-          "images/adventureMapObjects/School_of_Magic_%28vs%29.png",
+          "images/adventureMapObjects/School_of_Magic_%28vs%29.png"
         ]
       },
       {

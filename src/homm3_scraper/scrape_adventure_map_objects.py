@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import urllib.parse
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -21,6 +22,8 @@ from homm3_scraper.scrape_external_dwellings import EDITION_ICONS, download_imag
 PAGE_URL = f"{BASE_URL}/index.php/List_of_adventure_map_objects"
 OUTPUT_JSON = OUTPUT_DIR / "adventureMapObjects.json"
 IMAGE_DIR = OUTPUT_DIR / "images" / "adventureMapObjects"
+# Image paths in the JSON are relative to the output directory.
+IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
 
 COLUMNS = ("Picture", "Adventure map object", "Visiting scheme")
 
@@ -37,6 +40,59 @@ RENAMED = {"Hill Fort (New)": "Hill Fort"}
 WIKI_SUFFIX = re.compile(r" \(adventure map\)$", re.IGNORECASE)
 # A single row covering all 7 resources, which is expanded into one object for each.
 RESOURCES = "Resources"
+
+LAND, WATER, SUBTERRANEAN = "Land", "Water", "Subterranean"
+# Objects found only on water. Their images are not named after the environment.
+WATER_OBJECTS = {
+    "Altar of Mana",
+    "Beholders' Sanctuary",
+    "Boat",
+    "Buoy",
+    "Derelict Ship",
+    "Flotsam",
+    "Jetsam",
+    "Mermaids",
+    "Observation Tower",
+    "Observatory",
+    "Ocean Bottle",
+    "Sea Barrel",
+    "Sea Chest",
+    "Seafaring Academy",
+    "Shipwreck",
+    "Shipwreck Survivor",
+    "Sirens",
+    "Temple of the Sea",
+    "Vial of Mana",
+    "Whirlpool",
+}
+# Image names marking a variant of an object for another environment, e.g.
+# "School_of_Magic_(water).webp", "Garrison_water.webp", "Red_Two_Way_Sea_Portal.webp" or
+# "Cartographer_(subterranean)_(vs).png". Not "Water_Wheel.webp" or "Subterranean_Gate.webp".
+ENVIRONMENT_IMAGES = {
+    WATER: re.compile(r"\(water\)|_water(?=_|$)|_sea_", re.IGNORECASE),
+    SUBTERRANEAN: re.compile(r"\(subterranean\)", re.IGNORECASE),
+}
+
+# Objects to save as given here instead of as parsed, by name. Their images must be in
+# the table row.
+REPLACEMENTS = {
+    # Its row covers a cartographer for each environment in a single description.
+    "Cartographer": [
+        AdventureMapObject(
+            name="Cartographer",
+            environment=environment,
+            description=f"Reveal all the {environment.lower()} tiles for a cost of 10,000 Gold.",
+            url=f"{BASE_URL}/index.php/Cartographer",
+            image_files=[f"{IMAGE_PATH}/{image}.webp"],
+            visiting_scheme_image_files=[f"{IMAGE_PATH}/{scheme}.png"],
+        )
+        for environment, image, scheme in [
+            (LAND, "Cartographer", "Cartographer_(vs)"),
+            (WATER, "Cartographer_(water)", "Cartographer_(water)_(HotA)_(vs)"),
+            (SUBTERRANEAN, "Cartographer_(subterranean)", "Cartographer_(subterranean)_(vs)"),
+        ]
+    ],
+}
 
 ARTIFACT_CLASSES = {
     "Artifact (t)": "Treasure Artifact",
@@ -71,7 +127,7 @@ def parse_images(td) -> dict[str, str]:
             continue
         path = tag.get("src") or tag["href"]
         filename = Path(urllib.parse.unquote(path)).name
-        image_file = f"{IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()}/{filename}"
+        image_file = f"{IMAGE_PATH}/{filename}"
         images[image_file] = urllib.parse.urljoin(BASE_URL, path)
     return images
 
@@ -175,12 +231,49 @@ def expand_resources(resources: AdventureMapObject) -> list[AdventureMapObject]:
     return objects
 
 
+def image_environment(image_file: str, default: str) -> str:
+    stem = Path(image_file).stem
+    for environment, pattern in ENVIRONMENT_IMAGES.items():
+        if pattern.search(stem):
+            return environment
+    return default
+
+
+def split_by_environment(map_object: AdventureMapObject) -> list[AdventureMapObject]:
+    """Split an object into one object for each environment its images show."""
+    default = WATER if map_object.name in WATER_OBJECTS else LAND
+    images: dict[str, list[str]] = {}
+    schemes: dict[str, list[str]] = {}
+    for image_file in map_object.image_files:
+        images.setdefault(image_environment(image_file, default), []).append(image_file)
+    for scheme_file in map_object.visiting_scheme_image_files:
+        schemes.setdefault(image_environment(scheme_file, default), []).append(scheme_file)
+
+    return [
+        replace(
+            map_object,
+            environment=environment,
+            image_files=images.get(environment, []),
+            visiting_scheme_image_files=schemes.get(environment, []),
+        )
+        for environment in list(dict.fromkeys([*images, *schemes])) or [default]
+    ]
+
+
 def merge_images(target: AdventureMapObject, other: AdventureMapObject):
     """Add the images of another object which the target does not have yet."""
     target.image_files = list(dict.fromkeys(target.image_files + other.image_files))
     target.visiting_scheme_image_files = list(
         dict.fromkeys(target.visiting_scheme_image_files + other.visiting_scheme_image_files)
     )
+
+
+def download_images(session, map_object: AdventureMapObject, image_urls: dict[str, str]):
+    for image_file in map_object.image_files + map_object.visiting_scheme_image_files:
+        try:
+            download_image(session, image_urls[image_file], OUTPUT_DIR / image_file)
+        except requests.RequestException as exc:
+            logger.warning("Failed to download %s: %s", image_urls[image_file], exc)
 
 
 def parse_args():
@@ -207,9 +300,9 @@ def main(limit=None):
     table, columns = find_object_table(BeautifulSoup(resp.text, "html.parser"))
     rows = table.find_all("tr")[1:][:limit]
 
-    # Keyed by name and description: "Boat" has a row for each edition, which differ
-    # only in their images and are merged into one object.
-    objects: dict[tuple[str, str], AdventureMapObject] = {}
+    # Keyed by name, environment and description: "Boat" has a row for each edition,
+    # which differ only in their images and are merged into one object.
+    objects: dict[tuple[str, str, str], AdventureMapObject] = {}
     for number, tr in enumerate(rows, start=1):
         try:
             parsed, image_urls = parse_row(tr, columns)
@@ -221,22 +314,26 @@ def main(limit=None):
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
 
-        for map_object in row_objects:
-            name = WIKI_SUFFIX.sub("", map_object.name)
-            map_object.name = RENAMED.get(name, name)
-            key = (map_object.name, map_object.description)
-            if key in objects:
-                merge_images(objects[key], map_object)
-                logger.info("[MERGED #%s] %s", number, map_object.name)
+        for row_object in row_objects:
+            name = WIKI_SUFFIX.sub("", row_object.name)
+            row_object.name = RENAMED.get(name, name)
+            if row_object.name in REPLACEMENTS:
+                env_objects = [replace(item) for item in REPLACEMENTS[row_object.name]]
             else:
-                objects[key] = map_object
-                logger.info("[PROCESSED #%s] %s", number, map_object.name)
+                env_objects = split_by_environment(row_object)
 
-            for image_file in map_object.image_files + map_object.visiting_scheme_image_files:
-                try:
-                    download_image(session, image_urls[image_file], OUTPUT_DIR / image_file)
-                except requests.RequestException as exc:
-                    logger.warning("Failed to download %s: %s", image_urls[image_file], exc)
+            for map_object in env_objects:
+                key = (map_object.name, map_object.environment, map_object.description)
+                if key in objects:
+                    merge_images(objects[key], map_object)
+                    action = "MERGED"
+                else:
+                    objects[key] = map_object
+                    action = "PROCESSED"
+                logger.info(
+                    "[%s #%s] %s (%s)", action, number, map_object.name, map_object.environment
+                )
+                download_images(session, map_object, image_urls)
 
     output = {
         "adventureMapObjects": {
