@@ -1,9 +1,10 @@
 {
   "artifacts": {
+    "generatedOn": "2026-12-12T01:47:09+00:00",
+    "count": 1,
     "items": [
       {
         "name": "Centaur's Axe",
-        "expansionId": "1",
         "slot": "Weapon",
         "class": "Treasure",
         "cost": 2000,
@@ -168,10 +169,10 @@
         "description": "Reveal all the land tiles for a cost of 10,000 Gold.",
         "url": "https://heroes.thelazy.net/index.php/Cartographer",
         "imageFiles": [
-          "images/adventureMapObjects/Cartographer.webp",
+          "images/adventureMapObjects/Cartographer.webp"
         ],
         "visitingSchemeImageFiles": [
-          "images/adventureMapObjects/Cartographer_(vs).png",
+          "images/adventureMapObjects/Cartographer_(vs).png"
         ]
       },
       {
@@ -180,10 +181,10 @@
         "description": "Reveal all the water tiles for a cost of 10,000 Gold.",
         "url": "https://heroes.thelazy.net/index.php/Cartographer",
         "imageFiles": [
-          "images/adventureMapObjects/Cartographer_(water).webp",
+          "images/adventureMapObjects/Cartographer_(water).webp"
         ],
         "visitingSchemeImageFiles": [
-          "images/adventureMapObjects/Cartographer_(water)_(HotA)_(vs).png",
+          "images/adventureMapObjects/Cartographer_(water)_(HotA)_(vs).png"
         ]
       },
       {

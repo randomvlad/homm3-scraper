@@ -24,9 +24,20 @@ OUTPUT_JSON = OUTPUT_DIR / "artifacts.json"
 IMAGE_DIR = OUTPUT_DIR / "images/artifacts"
 USER_AGENT = "artifact-scraper/1.0 (https://heroes.thelazy.net research script)"
 
+COLUMNS = ("Artifact", "Slot", "Class", "Cost", "Effect", "Combination")
+
 logger = logging.getLogger(__name__)
 
 SKILL_PATTERN = re.compile(r"([+-]\d+)\s*(Attack|Defense|Power|Knowledge)\s*skill", re.IGNORECASE)
+
+
+def find_artifact_table(soup):
+    """Return the artifact table and a mapping of column name to cell index."""
+    for table in soup.select("table.sortable"):
+        headers = [th.get_text(strip=True) for th in table.find("tr").find_all("th")]
+        if all(column in headers for column in COLUMNS):
+            return table, {column: headers.index(column) for column in COLUMNS}
+    raise ValueError(f"No table with columns {', '.join(COLUMNS)} found at {PAGE_URL}")
 
 
 def get_cell_lines(td):
@@ -86,15 +97,17 @@ def parse_combo_cell(td):
     return re.sub(r"\s+", " ", text).strip()
 
 
-def parse_row(tr) -> tuple[Artifact, str, str] | None:
-    tds = tr.find_all("td")
-    if len(tds) < 7:
-        return None
+def parse_row(tr, columns) -> tuple[Artifact, str, str]:
+    """Parse a row into its artifact, the image URL and the image filename."""
+    tds = tr.find_all("td", recursive=False)
+    artifact_td, slot_td, class_td, cost_td, effect_td, combo_td = (
+        tds[columns[column]] for column in COLUMNS
+    )
 
-    links = tds[0].find_all("a", href=True)
-    img = tds[0].find("img", src=True)
+    links = artifact_td.find_all("a", href=True)
+    img = artifact_td.find("img", src=True)
     if not links or img is None:
-        return None
+        raise ValueError("artifact has no link or image")
     # The first <a> wraps the thumbnail image (no text); the text link comes after it.
     link = next((a for a in links if a.get_text(strip=True)), links[-1])
 
@@ -103,25 +116,19 @@ def parse_row(tr) -> tuple[Artifact, str, str] | None:
     image_url = BASE_URL + img["src"]
     image_filename = urllib.parse.unquote(Path(img["src"]).name)
 
-    expansion_id = ""
-    exp_img = tds[1].find("img")
-    if exp_img and exp_img.get("alt"):
-        expansion_id = exp_img["alt"].split(" - ")[0].strip()
+    slot = slot_td.get_text(strip=True)
+    artifact_class = class_td.get_text(strip=True)
 
-    slot = tds[2].get_text(strip=True)
-    artifact_class = tds[3].get_text(strip=True)
-
-    cost_digits = re.sub(r"\D", "", tds[4].get_text(strip=True))
+    cost_digits = re.sub(r"\D", "", cost_td.get_text(strip=True))
     cost = int(cost_digits) if cost_digits else None
 
     artifact = Artifact(
         name=name,
-        expansion_id=expansion_id,
         slot=slot,
         artifact_class=artifact_class,
         cost=cost,
-        effect=parse_effect_cell(tds[5]),
-        combo=parse_combo_cell(tds[6]),
+        effect=parse_effect_cell(effect_td),
+        combo=parse_combo_cell(combo_td),
         url=url,
         image_file=f"{IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()}/{image_filename}",
     )
@@ -167,20 +174,18 @@ def main(limit=None):
     resp = session.get(PAGE_URL, headers={"User-Agent": USER_AGENT}, timeout=30)
     resp.raise_for_status()
 
-    soup = BeautifulSoup(resp.text, "html.parser")
-    table = soup.find("table")
+    table, columns = find_artifact_table(BeautifulSoup(resp.text, "html.parser"))
     rows = table.find_all("tr")[1:][:limit]
 
     artifacts: list[Artifact] = []
-    count = 0
-    for tr in rows:
-        parsed = parse_row(tr)
-        if parsed is None:
+    for number, tr in enumerate(rows, start=1):
+        try:
+            artifact, image_url, image_filename = parse_row(tr, columns)
+        except (AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+            logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
-        artifact, image_url, image_filename = parsed
         artifacts.append(artifact)
-        count += 1
-        logger.info("[PROCESSED #%s] %s", count, artifact.name)
+        logger.info("[PROCESSED #%s] %s", number, artifact.name)
 
         try:
             download_image(session, image_url, image_filename)

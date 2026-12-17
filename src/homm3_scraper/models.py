@@ -44,7 +44,6 @@ class Effect:
 @dataclass
 class Artifact:
     name: str
-    expansion_id: str
     slot: str
     artifact_class: str
     cost: int | None
@@ -57,7 +56,6 @@ class Artifact:
     def from_dict(cls, data: dict[str, Any]) -> Artifact:
         return cls(
             name=data["name"],
-            expansion_id=data.get("expansionId", ""),
             slot=data.get("slot", ""),
             artifact_class=data.get("class", ""),
             cost=data.get("cost"),
@@ -70,7 +68,6 @@ class Artifact:
     def to_dict(self) -> dict[str, Any]:
         return {
             "name": self.name,
-            "expansionId": self.expansion_id,
             "slot": self.slot,
             "class": self.artifact_class,
             "cost": self.cost,

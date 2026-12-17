@@ -45,7 +45,6 @@ Each file has one top-level key (`artifacts` or `externalDwellings`) holding `ge
 ```json
 {
   "name": "Centaur's Axe",
-  "expansionId": "1",
   "slot": "Weapon",
   "class": "Treasure",
   "cost": 2000,
@@ -56,7 +55,6 @@ Each file has one top-level key (`artifacts` or `externalDwellings`) holding `ge
 }
 ```
 
-- `expansionId`: `1` Restoration of Erathia, `2` Armageddon's Blade, `3` The Shadow of Death, `5` Horn of the Abyss
 - `cost`: gold, or `null` if the wiki lists none
 - `effect`: `primary_skill` entries combine all attack, defense, power and knowledge bonuses, omitting zeros; `text` entries hold any other effect in `description`
 - `combo`: the wiki's note on combination artifacts, e.g. `Part of Armor of the Damned`
