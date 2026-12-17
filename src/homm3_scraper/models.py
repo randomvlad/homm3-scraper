@@ -1,4 +1,4 @@
-"""Data classes representing scraped artifacts and external dwellings."""
+"""Data classes representing scraped artifacts, external dwellings and adventure map objects."""
 
 from __future__ import annotations
 
@@ -134,4 +134,32 @@ class ExternalDwelling:
             "units": [u.to_dict() for u in self.units],
             "url": self.url,
             "imageFile": self.image_file,
+        }
+
+
+@dataclass
+class AdventureMapObject:
+    name: str
+    description: str
+    url: str = ""
+    image_files: list[str] = field(default_factory=list)
+    visiting_scheme_image_files: list[str] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> AdventureMapObject:
+        return cls(
+            name=data["name"],
+            description=data.get("description", ""),
+            url=data.get("url", ""),
+            image_files=list(data.get("imageFiles", [])),
+            visiting_scheme_image_files=list(data.get("visitingSchemeImageFiles", [])),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "description": self.description,
+            "url": self.url,
+            "imageFiles": self.image_files,
+            "visitingSchemeImageFiles": self.visiting_scheme_image_files,
         }
