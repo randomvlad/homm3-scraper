@@ -26,6 +26,9 @@ IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
 
 COLUMNS = ("Artifact", "Slot", "Class", "Cost", "Effect", "Combination")
 
+# Prefix of the log line for each table row.
+LOG_TAG = "ARTIFACT"
+
 logger = logging.getLogger(__name__)
 
 SKILL_PATTERN = re.compile(r"([+-]\d+)\s*(Attack|Defense|Power|Knowledge)\s*skill", re.IGNORECASE)
@@ -139,7 +142,7 @@ def scrape(session, limit=None) -> list[Artifact]:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
         artifacts.append(artifact)
-        logger.info("[PROCESSED #%s] %s", number, artifact.name)
+        logger.info("[%s: PROCESSED #%s] %s", LOG_TAG, number, artifact.name)
         download_image(session, image_url, OUTPUT_DIR / artifact.image_file)
     return artifacts
 

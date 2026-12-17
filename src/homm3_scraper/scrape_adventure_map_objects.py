@@ -27,6 +27,9 @@ IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
 
 COLUMNS = ("Picture", "Adventure map object", "Visiting scheme")
 
+# Prefix of the log line for each table row.
+LOG_TAG = "ADVENTURE_MAP_OBJECT"
+
 # Table rows to ignore, by object name on the wiki.
 IGNORED = {
     "Creature dwelling",
@@ -275,7 +278,7 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
         try:
             parsed, image_urls = parse_row(tr, columns)
             if parsed.name in IGNORED:
-                logger.info("[IGNORED #%s] %s", number, parsed.name)
+                logger.info("[%s: IGNORED #%s] %s", LOG_TAG, number, parsed.name)
                 continue
             row_objects = expand_resources(parsed) if parsed.name == RESOURCES else [parsed]
         except PARSE_ERRORS as exc:
@@ -299,7 +302,12 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
                     objects[key] = map_object
                     action = "PROCESSED"
                 logger.info(
-                    "[%s #%s] %s (%s)", action, number, map_object.name, map_object.environment
+                    "[%s: %s #%s] %s (%s)",
+                    LOG_TAG,
+                    action,
+                    number,
+                    map_object.name,
+                    map_object.environment,
                 )
                 download_images(session, map_object, image_urls)
 
