@@ -36,6 +36,8 @@ class Dataset:
     # Top-level key of the JSON file, and its file name.
     json_key: str
     image_dir: Path
+    # Starts each of the dataset's log lines, e.g. "🏺".
+    log_emoji: str
     # Scrapes the items, downloading their images. Takes the session and the maximum
     # number of table rows to process (None for all).
     scrape: Callable[[requests.Session, int | None], Sequence[Any]]
@@ -43,6 +45,25 @@ class Dataset:
     @property
     def output_json(self) -> Path:
         return OUTPUT_DIR / f"{self.json_key}.json"
+
+
+def format_kb(size: int) -> str:
+    return f"{size / 1024:,.1f} KB"
+
+
+def summarize(dataset: Dataset, items) -> str:
+    """Describe the written JSON file and the images its items reference, e.g.
+    "🏺 [SUMMARY] artifacts.json: 156 items (98.2 KB); Images: 156 (310.5 KB)".
+
+    Images count once each, and only if they are on disk: a failed download is left out.
+    """
+    image_paths = {OUTPUT_DIR / image for item in items for image in item.all_image_files()}
+    image_sizes = [path.stat().st_size for path in image_paths if path.is_file()]
+    return (
+        f"{dataset.log_emoji} [SUMMARY] {dataset.output_json.name}: "
+        f"{len(items)} items ({format_kb(dataset.output_json.stat().st_size)}); "
+        f"Images: {len(image_sizes)} ({format_kb(sum(image_sizes))})"
+    )
 
 
 def configure_logging():

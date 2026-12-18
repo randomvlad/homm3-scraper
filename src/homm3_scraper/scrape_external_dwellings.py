@@ -211,5 +211,6 @@ DATASET = Dataset(
     label="external dwellings",
     json_key="externalDwellings",
     image_dir=IMAGE_DIR,
+    log_emoji=LOG_EMOJI,
     scrape=scrape,
 )

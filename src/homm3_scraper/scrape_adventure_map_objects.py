@@ -321,5 +321,6 @@ DATASET = Dataset(
     label="adventure map objects",
     json_key="adventureMapObjects",
     image_dir=IMAGE_DIR,
+    log_emoji=LOG_EMOJI,
     scrape=scrape,
 )

@@ -77,6 +77,9 @@ class Artifact:
             "imageFile": self.image_file,
         }
 
+    def all_image_files(self) -> list[str]:
+        return [self.image_file] if self.image_file else []
+
 
 @dataclass
 class DwellingUnit:
@@ -133,6 +136,9 @@ class ExternalDwelling:
             "imageFile": self.image_file,
         }
 
+    def all_image_files(self) -> list[str]:
+        return [self.image_file] if self.image_file else []
+
 
 @dataclass
 class AdventureMapObject:
@@ -163,3 +169,6 @@ class AdventureMapObject:
             "imageFiles": self.image_files,
             "visitingSchemeImageFiles": self.visiting_scheme_image_files,
         }
+
+    def all_image_files(self) -> list[str]:
+        return self.image_files + self.visiting_scheme_image_files

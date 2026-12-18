@@ -153,5 +153,6 @@ DATASET = Dataset(
     label="artifacts",
     json_key="artifacts",
     image_dir=IMAGE_DIR,
+    log_emoji=LOG_EMOJI,
     scrape=scrape,
 )

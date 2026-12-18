@@ -12,7 +12,7 @@ from homm3_scraper import (
     scrape_artifacts,
     scrape_external_dwellings,
 )
-from homm3_scraper.wiki import Dataset, configure_logging, write_output
+from homm3_scraper.wiki import Dataset, configure_logging, summarize, write_output
 
 ALL = "all"
 DATASETS = {
@@ -57,11 +57,13 @@ def parse_args(argv=None) -> argparse.Namespace:
     return args
 
 
-def run(dataset: Dataset, session, limit):
+def run(dataset: Dataset, session, limit) -> str:
+    """Scrape the dataset and write its JSON file. Return its summary line."""
     generated_on = datetime.now(UTC).isoformat(timespec="seconds")
     dataset.image_dir.mkdir(parents=True, exist_ok=True)
     items = dataset.scrape(session, limit)
     write_output(dataset, items, generated_on)
+    return summarize(dataset, items)
 
 
 def main(argv=None) -> int:
@@ -70,16 +72,19 @@ def main(argv=None) -> int:
     args = parse_args(argv)
     configure_logging()
 
+    summaries = []
     failed = []
     session = requests.Session()
     for dataset in args.datasets:
         logger.info("Scraping %s", dataset.label)
         try:
-            run(dataset, session, args.limit)
+            summaries.append(run(dataset, session, args.limit))
         except Exception:
             logger.exception("Failed to scrape %s", dataset.label)
             failed.append(dataset.name)
 
+    for summary in summaries:
+        logger.info(summary)
     if failed:
         logger.error("Failed datasets: %s", ", ".join(failed))
         return 1
