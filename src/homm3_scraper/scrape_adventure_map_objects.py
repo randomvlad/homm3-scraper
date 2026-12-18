@@ -33,6 +33,7 @@ LOG_EMOJI = "📍"
 
 # Table rows to ignore, by object name on the wiki.
 IGNORED = {
+    "Artifact",
     "Creature dwelling",
     "Event",
     # Superseded by "Hill Fort (New)".
