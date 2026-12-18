@@ -8,7 +8,7 @@ Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https:/
 | --- | --- | --- |
 | Artifacts | [List of artifacts](https://heroes.thelazy.net/index.php/List_of_artifacts) | 156 |
 | External dwellings | [Creature dwelling](https://heroes.thelazy.net/index.php/Creature_dwelling) | 106 |
-| Adventure map objects | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 180 |
+| Adventure map objects | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 179 |
 
 All include Horn of the Abyss content. Item counts are as of December 2026.
 
