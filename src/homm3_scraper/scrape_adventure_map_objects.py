@@ -41,6 +41,9 @@ IGNORED = {
 }
 # Object name on the wiki -> name to save.
 RENAMED = {"Hill Fort (New)": "Hill Fort"}
+# Object name -> text to remove from its description. Redundant once the object is split
+# into one object for each environment.
+REMOVED_TEXT = {"Portal Two Way": "Has a special appearance for water terrain."}
 # Suffix the wiki adds to names shared with another page, e.g. "Scholar (Adventure Map)".
 WIKI_SUFFIX = re.compile(r" \(adventure map\)$", re.IGNORECASE)
 # A single row covering all 7 resources, which is expanded into one object for each.
@@ -99,12 +102,70 @@ REPLACEMENTS = {
     ],
 }
 
+# Objects whose visiting schemes are not saved, by name or by (name, environment). They
+# are 1x1 objects, where it is obvious where to visit them.
+NO_VISITING_SCHEME = {
+    "Airship",
+    "Ancient Lamp",
+    "Black Tower",
+    "Border Guard",
+    "Buoy",
+    "Campfire",
+    "Dragon Fly Hive",
+    "Eye of the Magi",
+    "Flotsam",
+    "Fountain of Fortune",
+    "Garden of Revelation",
+    "Gazebo",
+    "Grave",
+    "Hut of the Magi",
+    "Idol of Fortune",
+    "Jetsam",
+    "Learning Stone",
+    "Lighthouse",
+    "Magic Well",
+    "Monolith One Way Entrance",
+    "Monolith One Way Exit",
+    "Monolith Two Way",
+    "Obelisk",
+    "Ocean Bottle",
+    "Pandora's Box",
+    "Pillar of Fire",
+    "Quest Guard",
+    "Red Tower",
+    "Redwood Observatory",
+    "Scholar",
+    ("School of Magic", LAND),
+    "Sea Barrel",
+    "Sea Chest",
+    ("Seer's Hut", LAND),
+    "Shipwreck Survivor",
+    "Shrine of Magic Gesture",
+    "Shrine of Magic Incantation",
+    "Shrine of Magic Mystery",
+    "Shrine of Magic Thought",
+    "Sign",
+    "Spell Scroll",
+    "Star Axis",
+    "Treasure Chest",
+    "Tree of Knowledge",
+    "Vial of Mana",
+    "Watering Place",
+    "Windmill",
+    "Witch Hut",
+    "Wolf Raider Picket",
+}
+
 ARTIFACT_CLASSES = {
     "Artifact (t)": "Treasure Artifact",
     "Artifact (m)": "Minor Artifact",
     "Artifact (M)": "Major Artifact",
     "Artifact (R)": "Relic Artifact",
 }
+
+# Class of the content shown only for The Shadow of Death edition, which the wiki gives
+# beside the Horn of the Abyss content: whole rows, images and text.
+SOD_ONLY = "onlysod"
 
 # Delimits the alt text of an icon while a description is being assembled.
 ICON = "\0"
@@ -173,6 +234,11 @@ def parse_row(tr, columns) -> tuple[AdventureMapObject, dict[str, str]]:
     tds = tr.find_all("td", recursive=False)
     picture_td, object_td, scheme_td = (tds[columns[column]] for column in COLUMNS)
 
+    # Content that differs between editions is given for both; keep Horn of the Abyss.
+    for td in (picture_td, object_td, scheme_td):
+        for tag in td.select(f".{SOD_ONLY}"):
+            tag.extract()
+
     pictures = parse_images(picture_td)
     schemes = parse_images(scheme_td)
 
@@ -182,11 +248,6 @@ def parse_row(tr, columns) -> tuple[AdventureMapObject, dict[str, str]]:
     if not name:
         raise ValueError("object has no name")
     link.find_parent("b").extract()
-
-    # Text that differs between editions is given for both; keep Horn of the Abyss.
-    # Images are kept for all editions.
-    for tag in object_td.select(".onlysod"):
-        tag.extract()
 
     map_object = AdventureMapObject(
         name=name,
@@ -256,6 +317,11 @@ def split_by_environment(map_object: AdventureMapObject) -> list[AdventureMapObj
     ]
 
 
+def keeps_visiting_scheme(map_object: AdventureMapObject) -> bool:
+    name, environment = map_object.name, map_object.environment
+    return name not in NO_VISITING_SCHEME and (name, environment) not in NO_VISITING_SCHEME
+
+
 def merge_images(target: AdventureMapObject, other: AdventureMapObject):
     """Add the images of another object which the target does not have yet."""
     target.image_files = list(dict.fromkeys(target.image_files + other.image_files))
@@ -273,14 +339,19 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
     table, columns = find_table(fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL)
     rows = table.find_all("tr")[1:][:limit]
 
-    # Keyed by name, environment and description: "Boat" has a row for each edition,
-    # which differ only in their images and are merged into one object.
+    # Keyed by name, environment and description: rows that differ only in their images
+    # are merged into one object.
     objects: dict[tuple[str, str, str], AdventureMapObject] = {}
     for number, tr in enumerate(rows, start=1):
         try:
             parsed, image_urls = parse_row(tr, columns)
             if parsed.name in IGNORED:
                 logger.info("%s [%s: IGNORED #%s] %s", LOG_EMOJI, LOG_TAG, number, parsed.name)
+                continue
+            if SOD_ONLY in tr.get("class", []):
+                logger.info(
+                    "%s [%s: IGNORED #%s] %s (SoD)", LOG_EMOJI, LOG_TAG, number, parsed.name
+                )
                 continue
             row_objects = expand_resources(parsed) if parsed.name == RESOURCES else [parsed]
         except PARSE_ERRORS as exc:
@@ -290,12 +361,22 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
         for row_object in row_objects:
             name = WIKI_SUFFIX.sub("", row_object.name)
             row_object.name = RENAMED.get(name, name)
+            if removed := REMOVED_TEXT.get(row_object.name):
+                if removed not in row_object.description:
+                    logger.warning("Text to remove from %s not found: %s", row_object.name, removed)
+                row_object.description = "\n".join(
+                    line
+                    for line in row_object.description.replace(removed, "").split("\n")
+                    if line.strip()
+                )
             if row_object.name in REPLACEMENTS:
                 env_objects = [replace(item) for item in REPLACEMENTS[row_object.name]]
             else:
                 env_objects = split_by_environment(row_object)
 
             for map_object in env_objects:
+                if not keeps_visiting_scheme(map_object):
+                    map_object.visiting_scheme_image_files = []
                 key = (map_object.name, map_object.environment, map_object.description)
                 if key in objects:
                     merge_images(objects[key], map_object)
