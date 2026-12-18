@@ -200,5 +200,59 @@
         ]
       }
     ]
+  },
+  "creatures": {
+    "generatedOn": "2026-12-18T01:47:09+00:00",
+    "count": 3,
+    "items": [
+      {
+        "name": "Pikeman",
+        "town": "Castle",
+        "level": "1",
+        "attack": 4,
+        "defense": 5,
+        "damageMin": 1,
+        "damageMax": 3,
+        "health": 10,
+        "speed": 4,
+        "growth": 14,
+        "cost": "60 gold",
+        "special": "Immune to Jousting",
+        "url": "https://heroes.thelazy.net/index.php/Pikeman",
+        "imageFile": "images/creatures/Pikeman_%28HotA%29_%28adventure_map%29.webp"
+      },
+      {
+        "name": "Halberdier",
+        "town": "Castle",
+        "level": "1+",
+        "attack": 6,
+        "defense": 5,
+        "damageMin": 2,
+        "damageMax": 3,
+        "health": 10,
+        "speed": 5,
+        "growth": 14,
+        "cost": "75 gold",
+        "special": "Immune to Jousting",
+        "url": "https://heroes.thelazy.net/index.php/Halberdier",
+        "imageFile": "images/creatures/Halberdier_%28HotA%29_%28adventure_map%29.webp"
+      },
+      {
+        "name": "Gold Dragon",
+        "town": "Rampart",
+        "level": "7+",
+        "attack": 27,
+        "defense": 27,
+        "damageMin": 40,
+        "damageMax": 50,
+        "health": 250,
+        "speed": 16,
+        "growth": 1,
+        "cost": "4000 gold, 2 crystal",
+        "special": "Dragon, Flying, Breath attack, 1-4 lvl spells immunity",
+        "url": "https://heroes.thelazy.net/index.php/Gold_Dragon",
+        "imageFile": "images/creatures/Gold_Dragon_%28HotA%29_%28adventure_map%29.webp"
+      }
+    ]
   }
 }
