@@ -26,8 +26,9 @@ IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
 
 COLUMNS = ("Town", "Dwelling", "Guards", "Unit", "Level", "Growth", "Unit cost")
 
-# Prefix of the log line for each table row.
+# Prefix of the log line for each table row, e.g. "🛖 [EXTERNAL_DWELLING: PROCESSED #1]".
 LOG_TAG = "EXTERNAL_DWELLING"
+LOG_EMOJI = "🛖"
 
 # Incorrect table rows to ignore, as (dwelling name, town).
 IGNORED = {
@@ -184,14 +185,21 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
         if (dwelling.name, dwelling.town) in IGNORED:
-            logger.info("[%s: IGNORED #%s] %s (%s)", LOG_TAG, number, dwelling.name, dwelling.town)
+            logger.info(
+                "%s [%s: IGNORED #%s] %s (%s)",
+                LOG_EMOJI,
+                LOG_TAG,
+                number,
+                dwelling.name,
+                dwelling.town,
+            )
             continue
         if dwelling.name in CORRECTIONS:
             dwelling = corrected[dwelling.name] = CORRECTIONS[dwelling.name]
-            logger.info("[%s: CORRECTED #%s] %s", LOG_TAG, number, dwelling.name)
+            logger.info("%s [%s: CORRECTED #%s] %s", LOG_EMOJI, LOG_TAG, number, dwelling.name)
         else:
             dwellings.append(dwelling)
-            logger.info("[%s: PROCESSED #%s] %s", LOG_TAG, number, dwelling.name)
+            logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, dwelling.name)
         download_image(session, image_url, OUTPUT_DIR / dwelling.image_file)
 
     dwellings.extend(corrected.values())
