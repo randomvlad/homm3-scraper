@@ -1,4 +1,5 @@
-"""Data classes representing scraped artifacts, external dwellings and adventure map objects."""
+"""Data classes representing scraped artifacts, external dwellings, adventure map objects
+and creatures."""
 
 from __future__ import annotations
 
@@ -132,6 +133,65 @@ class ExternalDwelling:
             "guardedBy": self.guarded_by,
             "town": self.town,
             "units": [u.to_dict() for u in self.units],
+            "url": self.url,
+            "imageFile": self.image_file,
+        }
+
+    def all_image_files(self) -> list[str]:
+        return [self.image_file] if self.image_file else []
+
+
+@dataclass
+class Creature:
+    name: str
+    town: str
+    # E.g. "1", or "1+" for an upgrade, or "3++" for a second upgrade.
+    level: str
+    attack: int
+    defense: int
+    damage_min: int
+    damage_max: int
+    health: int
+    speed: int
+    growth: int
+    cost: str
+    special: str = ""
+    url: str = ""
+    image_file: str = ""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Creature:
+        return cls(
+            name=data["name"],
+            town=data.get("town", ""),
+            level=data["level"],
+            attack=data["attack"],
+            defense=data["defense"],
+            damage_min=data["damageMin"],
+            damage_max=data["damageMax"],
+            health=data["health"],
+            speed=data["speed"],
+            growth=data["growth"],
+            cost=data.get("cost", ""),
+            special=data.get("special", ""),
+            url=data.get("url", ""),
+            image_file=data.get("imageFile", ""),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "town": self.town,
+            "level": self.level,
+            "attack": self.attack,
+            "defense": self.defense,
+            "damageMin": self.damage_min,
+            "damageMax": self.damage_max,
+            "health": self.health,
+            "speed": self.speed,
+            "growth": self.growth,
+            "cost": self.cost,
+            "special": self.special,
             "url": self.url,
             "imageFile": self.image_file,
         }

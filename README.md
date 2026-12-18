@@ -9,6 +9,7 @@ Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https:/
 | Artifacts | [List of artifacts](https://heroes.thelazy.net/index.php/List_of_artifacts) | 156 |
 | External dwellings | [Creature dwelling](https://heroes.thelazy.net/index.php/Creature_dwelling) | 106 |
 | Adventure map objects | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 179 |
+| Creatures | [List of creatures](https://heroes.thelazy.net/index.php/List_of_creatures) | 189 |
 
 All include Horn of the Abyss content. Item counts are as of December 2026.
 
@@ -23,7 +24,7 @@ uv run homm3-scraper artifacts                      # one dataset
 uv run homm3-scraper artifacts external-dwellings   # several
 ```
 
-Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`. `uv run python -m homm3_scraper` works the same way.
+Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`. `uv run python -m homm3_scraper` works the same way.
 
 Pass `--limit N` to process only the first N table rows of each dataset, which is handy for a quick test.
 
@@ -36,17 +37,19 @@ output/
 ├── artifacts.json
 ├── externalDwellings.json
 ├── adventureMapObjects.json
+├── creatures.json
 └── images/
     ├── artifacts/
     ├── externalDwellings/
-    └── adventureMapObjects/
+    ├── adventureMapObjects/
+    └── creatures/
 ```
 
 Each run overwrites the JSON file of each dataset it scrapes. Images that already exist are not downloaded again, so delete them to force a refresh.
 
 ## Data format
 
-Each file has one top-level key (`artifacts`, `externalDwellings` or `adventureMapObjects`) holding `generatedOn` (UTC timestamp), `count` and `items`.
+Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects` or `creatures`) holding `generatedOn` (UTC timestamp), `count` and `items`.
 
 ### Artifact
 
@@ -107,6 +110,44 @@ Where stats differ between editions, the Horn of the Abyss values are used. A fe
 - `imageFiles`, `visitingSchemeImageFiles`: relative to `output/`
 
 Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAMED` and `REPLACEMENTS` in [`scrape_adventure_map_objects.py`](src/homm3_scraper/scrape_adventure_map_objects.py).
+
+### Creature
+
+```json
+{
+  "name": "Gold Dragon",
+  "town": "Rampart",
+  "level": "7+",
+  "attack": 27,
+  "defense": 27,
+  "damageMin": 40,
+  "damageMax": 50,
+  "health": 250,
+  "speed": 16,
+  "growth": 1,
+  "cost": "4000 gold, 2 crystal",
+  "special": "Dragon, Flying, Breath attack, 1-4 lvl spells immunity",
+  "url": "https://heroes.thelazy.net/index.php/Gold_Dragon",
+  "imageFile": "images/creatures/Gold_Dragon_(HotA)_(adventure_map).webp"
+}
+```
+
+- `town`: `Neutral` for creatures that belong to no town
+- `level`: `+` marks an upgrade, `++` a second upgrade
+- `cost`: cost per unit
+- `imageFile`: the adventure map image from [Category:Adventure Map Creature webp](https://heroes.thelazy.net/index.php?title=Category:Adventure_Map_Creature_webp), preferring the Horn of the Abyss version. Creatures without one (those of Bulwark) get the image made from a map editor screenshot in `assets/creatures/` (see below), or else their portrait from [Category:Creature portraits](https://heroes.thelazy.net/index.php?title=Category:Creature_portraits). Relative to `output/`
+
+Where stats differ between editions, the Horn of the Abyss values are used, and rows shown only for The Shadow of Death are skipped.
+
+#### Images from map editor screenshots
+
+For creatures the wiki has no adventure map image for, `assets/creatures/` holds images made from screenshots of the HotA map editor, each showing the creature on snow terrain:
+
+```sh
+uv run scripts/convert_creature_screenshots.py
+```
+
+It reads `assets/creatures/screenshots/*.png`, named after the town, level and creature, e.g. `bulwark-lvl1+-kobold-foreman.png`, and writes e.g. `assets/creatures/Kobold_Foreman_(adventure_map).webp`: the creature on a transparent background, with its shadow in translucent black, like the wiki images. Unlike those, it is a single frame rather than an animation.
 
 ## Credits
 

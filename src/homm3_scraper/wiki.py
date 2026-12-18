@@ -14,6 +14,8 @@ from bs4 import BeautifulSoup
 
 BASE_URL = "https://heroes.thelazy.net"
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "output"
+# Images made by hand for items the wiki has none for.
+ASSETS_DIR = Path(__file__).resolve().parents[2] / "assets"
 USER_AGENT = "homm3-scraper/1.0 (https://heroes.thelazy.net research script)"
 
 # Icons marking which edition a stat or text applies to.
