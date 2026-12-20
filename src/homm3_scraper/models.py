@@ -115,6 +115,7 @@ class ExternalDwelling:
     units: list[DwellingUnit] = field(default_factory=list)
     url: str = ""
     image_file: str = ""
+    visiting_scheme_image_file: str = ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> ExternalDwelling:
@@ -125,6 +126,7 @@ class ExternalDwelling:
             units=[DwellingUnit.from_dict(u) for u in data.get("units", [])],
             url=data.get("url", ""),
             image_file=data.get("imageFile", ""),
+            visiting_scheme_image_file=data.get("visitingSchemeImageFile", ""),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -135,10 +137,11 @@ class ExternalDwelling:
             "units": [u.to_dict() for u in self.units],
             "url": self.url,
             "imageFile": self.image_file,
+            "visitingSchemeImageFile": self.visiting_scheme_image_file,
         }
 
     def all_image_files(self) -> list[str]:
-        return [self.image_file] if self.image_file else []
+        return [f for f in (self.image_file, self.visiting_scheme_image_file) if f]
 
 
 @dataclass

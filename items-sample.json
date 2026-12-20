@@ -37,7 +37,8 @@
           }
         ],
         "url": "https://heroes.thelazy.net/index.php/Guardhouse",
-        "imageFile": "images/externalDwellings/Guardhouse-dwelling.webp"
+        "imageFile": "images/externalDwellings/Guardhouse-dwelling.webp",
+        "visitingSchemeImageFile": "images/externalDwellings/Guardhouse-dwelling_(vs).png"
       },
       {
         "name": "Dragon Cliffs",
@@ -52,7 +53,8 @@
           }
         ],
         "url": "https://heroes.thelazy.net/index.php/Dragon_Cliffs",
-        "imageFile": "images/externalDwellings/Dragon_Cliffs-dwelling.webp"
+        "imageFile": "images/externalDwellings/Dragon_Cliffs-dwelling.webp",
+        "visitingSchemeImageFile": "images/externalDwellings/Dragon_Cliffs-dwelling_(vs).png"
       },
       {
         "name": "Golem Factory",
@@ -85,7 +87,8 @@
           }
         ],
         "url": "https://heroes.thelazy.net/index.php/Golem_Factory",
-        "imageFile": "images/externalDwellings/Golem_Factory-dwelling.webp"
+        "imageFile": "images/externalDwellings/Golem_Factory-dwelling.webp",
+        "visitingSchemeImageFile": "images/externalDwellings/Golem_Factory-dwelling_(vs).png"
       }
     ]
   },

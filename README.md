@@ -88,13 +88,14 @@ Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMap
     { "name": "Green Dragon", "level": 7, "cost": "2400 gold, 1 crystal", "growth": 1 }
   ],
   "url": "https://heroes.thelazy.net/index.php/Dragon_Cliffs",
-  "imageFile": "images/externalDwellings/Dragon_Cliffs-dwelling.webp"
+  "imageFile": "images/externalDwellings/Dragon_Cliffs-dwelling.webp",
+  "visitingSchemeImageFile": "images/externalDwellings/Dragon_Cliffs-dwelling_(vs).png"
 }
 ```
 
 - `town`: `Neutral` for dwellings that belong to no town
 - `units[].cost`: cost per unit, or `Free`
-- `imageFile`: relative to `output/`
+- `imageFile`, `visitingSchemeImageFile`: relative to `output/`
 
 Where stats differ between editions, the Horn of the Abyss values are used. A few wiki rows known to be wrong are skipped or replaced; see `IGNORED` and `CORRECTIONS` in [`scrape_external_dwellings.py`](src/homm3_scraper/scrape_external_dwellings.py).
 

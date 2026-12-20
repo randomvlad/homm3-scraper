@@ -1,6 +1,6 @@
 """Scrape the HoMM3 external dwellings from heroes.thelazy.net into
-output/externalDwellings.json, and download each dwelling's image into
-output/images/externalDwellings."""
+output/externalDwellings.json, and download each dwelling's image and visiting scheme
+into output/images/externalDwellings."""
 
 import logging
 import re
@@ -24,7 +24,16 @@ IMAGE_DIR = OUTPUT_DIR / "images" / "externalDwellings"
 # Image paths in the JSON are relative to the output directory.
 IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
 
-COLUMNS = ("Town", "Dwelling", "Guards", "Unit", "Level", "Growth", "Unit cost")
+COLUMNS = (
+    "Town",
+    "Dwelling",
+    "Guards",
+    "Unit",
+    "Level",
+    "Growth",
+    "Unit cost",
+    "Visiting scheme",
+)
 
 # Prefix of the log line for each table row, e.g. "🛖 [EXTERNAL_DWELLING: PROCESSED #1]".
 LOG_TAG = "EXTERNAL_DWELLING"
@@ -54,6 +63,7 @@ CORRECTIONS = {
             ],
             url=f"{BASE_URL}/index.php/Golem_Factory",
             image_file=f"{IMAGE_PATH}/Golem_Factory-dwelling.webp",
+            visiting_scheme_image_file=f"{IMAGE_PATH}/Golem_Factory-dwelling_(vs).png",
         ),
     ]
 }
@@ -124,23 +134,34 @@ def parse_unit_costs(td, unit_count: int) -> list[str]:
     return ["Free" if cost == "free" else cost for cost in costs]
 
 
-def parse_row(tr, columns) -> tuple[ExternalDwelling, str]:
-    """Parse a row into its dwelling and the image URL."""
+def parse_image(td) -> tuple[str, str]:
+    """The file path (relative to the output directory) and URL of a cell's first image.
+
+    Dwellings with several looks, e.g. "Nix Fort", have one picture and one visiting
+    scheme for each, in the same order: keeping the first of each makes them match.
+    """
+    # Most pictures are "Media:" links which the site turns into images with
+    # JavaScript; the others, and all visiting schemes, are regular <img> tags.
+    image = td.select_one("a.internal[href], img[src]")
+    path = image.get("src") or image["href"]
+    filename = Path(urllib.parse.unquote(path)).name
+    return f"{IMAGE_PATH}/{filename}", urllib.parse.urljoin(BASE_URL, path)
+
+
+def parse_row(tr, columns) -> tuple[ExternalDwelling, str, str]:
+    """Parse a row into its dwelling, the image URL and the visiting scheme URL."""
     # Stats and images that differ between editions are listed as HotA first, then
     # SoD. Keep the first one throughout, so that stats and image match.
     for tag in tr.select(".onlysod"):
         tag.extract()
 
     tds = tr.find_all("td", recursive=False)
-    town_td, dwelling_td, guards_td, unit_td, level_td, growth_td, cost_td = (
+    town_td, dwelling_td, guards_td, unit_td, level_td, growth_td, cost_td, scheme_td = (
         tds[columns[column]] for column in COLUMNS
     )
 
-    # Most images are "Media:" links which the site turns into images with
-    # JavaScript; the others are regular <img> tags.
-    image = dwelling_td.select_one("a.internal[href], img[src]")
-    image_path = image.get("src") or image["href"]
-    image_filename = Path(urllib.parse.unquote(image_path)).name
+    image_file, image_url = parse_image(dwelling_td)
+    scheme_file, scheme_url = parse_image(scheme_td)
 
     link = dwelling_td.select("a[href]:not(.internal)")[-1]
     name = link.get_text(strip=True)
@@ -167,9 +188,10 @@ def parse_row(tr, columns) -> tuple[ExternalDwelling, str]:
         town=parse_town(town_td),
         units=units,
         url=urllib.parse.urljoin(BASE_URL, link["href"]),
-        image_file=f"{IMAGE_PATH}/{image_filename}",
+        image_file=image_file,
+        visiting_scheme_image_file=scheme_file,
     )
-    return dwelling, urllib.parse.urljoin(BASE_URL, image_path)
+    return dwelling, image_url, scheme_url
 
 
 def scrape(session, limit=None) -> list[ExternalDwelling]:
@@ -180,7 +202,7 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
     corrected: dict[str, ExternalDwelling] = {}
     for number, tr in enumerate(rows, start=1):
         try:
-            dwelling, image_url = parse_row(tr, columns)
+            dwelling, image_url, scheme_url = parse_row(tr, columns)
         except PARSE_ERRORS as exc:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
@@ -201,6 +223,7 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
             dwellings.append(dwelling)
             logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, dwelling.name)
         download_image(session, image_url, OUTPUT_DIR / dwelling.image_file)
+        download_image(session, scheme_url, OUTPUT_DIR / dwelling.visiting_scheme_image_file)
 
     dwellings.extend(corrected.values())
     return dwellings
