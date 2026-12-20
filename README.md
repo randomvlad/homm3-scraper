@@ -96,6 +96,7 @@ Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMap
 - `town`: `Neutral` for dwellings that belong to no town
 - `units[].cost`: cost per unit, or `Free`
 - `imageFile`, `visitingSchemeImageFile`: relative to `output/`
+- `imageFile` of an animated dwelling is a GIF converted from the wiki's WebP (kept next to it), as the Alfred workflow shows WebP as a still image. GIF pixels are opaque or fully transparent, so the translucent shadows are made opaque in the color they have over the workflow's dark leather background; see `LEATHER_BACKGROUND` in [`images.py`](src/homm3_scraper/images.py). The GIFs are made again on every run.
 
 Where stats differ between editions, the Horn of the Abyss values are used. A few wiki rows known to be wrong are skipped or replaced; see `IGNORED` and `CORRECTIONS` in [`scrape_external_dwellings.py`](src/homm3_scraper/scrape_external_dwellings.py).
 

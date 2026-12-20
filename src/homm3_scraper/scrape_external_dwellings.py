@@ -1,12 +1,14 @@
 """Scrape the HoMM3 external dwellings from heroes.thelazy.net into
 output/externalDwellings.json, and download each dwelling's image and visiting scheme
-into output/images/externalDwellings."""
+into output/images/externalDwellings. Animated dwelling images are converted to GIF."""
 
 import logging
 import re
 import urllib.parse
+from dataclasses import replace
 from pathlib import Path
 
+from homm3_scraper.images import webp_to_gif
 from homm3_scraper.models import DwellingUnit, ExternalDwelling
 from homm3_scraper.wiki import (
     BASE_URL,
@@ -194,6 +196,18 @@ def parse_row(tr, columns) -> tuple[ExternalDwelling, str, str]:
     return dwelling, image_url, scheme_url
 
 
+def download_images(session, dwelling: ExternalDwelling, image_url, scheme_url) -> ExternalDwelling:
+    """Download the dwelling's images. Return the dwelling, with its image pointing to a
+    GIF if it is animated."""
+    image = OUTPUT_DIR / dwelling.image_file
+    download_image(session, image_url, image)
+    download_image(session, scheme_url, OUTPUT_DIR / dwelling.visiting_scheme_image_file)
+    gif = webp_to_gif(image)
+    if gif is None:
+        return dwelling
+    return replace(dwelling, image_file=gif.relative_to(OUTPUT_DIR).as_posix())
+
+
 def scrape(session, limit=None) -> list[ExternalDwelling]:
     table, columns = find_table(fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL)
     rows = table.find_all("tr")[1:][:limit]
@@ -217,13 +231,12 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
             )
             continue
         if dwelling.name in CORRECTIONS:
-            dwelling = corrected[dwelling.name] = CORRECTIONS[dwelling.name]
+            dwelling = CORRECTIONS[dwelling.name]
+            corrected[dwelling.name] = download_images(session, dwelling, image_url, scheme_url)
             logger.info("%s [%s: CORRECTED #%s] %s", LOG_EMOJI, LOG_TAG, number, dwelling.name)
         else:
-            dwellings.append(dwelling)
+            dwellings.append(download_images(session, dwelling, image_url, scheme_url))
             logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, dwelling.name)
-        download_image(session, image_url, OUTPUT_DIR / dwelling.image_file)
-        download_image(session, scheme_url, OUTPUT_DIR / dwelling.visiting_scheme_image_file)
 
     dwellings.extend(corrected.values())
     return dwellings
