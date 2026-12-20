@@ -31,6 +31,21 @@ LEVELS = ("Basic", "Advanced", "Expert")
 # scraper (HTTP 429 Too Many Requests).
 PAGE_DELAY = 1.0
 
+# Descriptions to save instead of the wiki's, by skill and level. Each is part of the
+# wiki's description: the rest repeats the Basic level word for word.
+DESCRIPTIONS = {
+    ("Artillery", "Advanced"): (
+        "The Ballista shoots twice and has a 75% chance to inflict 200% base Damage. "
+        "The Cannon has an increased chance to hit fortifications and inflicts 200% base "
+        "Damage to creatures."
+    ),
+    ("Artillery", "Expert"): (
+        "The Ballista shoots twice and has a 100% chance to inflict 200% base Damage. "
+        "The Cannon precisely hits fortifications at maximum Damage and inflicts 300% base "
+        "Damage to creatures."
+    ),
+}
+
 # Prefix of the log line for each table row, e.g. "🎓 [SECONDARY_SKILL: PROCESSED #1]".
 LOG_TAG = "SECONDARY_SKILL"
 LOG_EMOJI = "🎓"
@@ -101,13 +116,18 @@ def parse_skill_page(soup, name: str, page_url) -> tuple[list[SkillLevel], dict[
         image_path = image_td.find("img", src=True)["src"]
         image_file = f"{IMAGE_PATH}/{Path(urllib.parse.unquote(image_path)).name}"
         image_urls[image_file] = urllib.parse.urljoin(BASE_URL, image_path)
-        levels.append(
-            SkillLevel(
-                level=level,
-                description=parse_description(description_td, level),
-                image_file=image_file,
-            )
-        )
+        description = parse_description(description_td, level)
+        if replacement := DESCRIPTIONS.get((name, level)):
+            # A wiki edit may have made the replacement out of date.
+            if replacement not in description:
+                logger.warning(
+                    "%s %s description on the wiki no longer contains its replacement: %s",
+                    level,
+                    name,
+                    description,
+                )
+            description = replacement
+        levels.append(SkillLevel(level=level, description=description, image_file=image_file))
     return levels, image_urls
 
 

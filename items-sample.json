@@ -257,7 +257,7 @@
   },
   "secondarySkills": {
     "generatedOn": "2026-12-19T00:00:18+00:00",
-    "count": 1,
+    "count": 2,
     "items": [
       {
         "name": "Eagle Eye",
@@ -265,7 +265,7 @@
         "levels": [
           {
             "level": "Basic",
-            "description": "Allows the hero to view an enemy hero’s level 1–3 spells in combat. It gives the hero a 30% chance to learn any level 1 – 3 spell from the enemy hero at the start of combat and (100% chance) as soon as a spell is used in combat. It negates one level of an enemy hero’s Eagle Eye skill.",
+            "description": "Allows the hero to view an enemy hero’s level 1–3 spells in combat. It gives the hero a 30% chance to learn any level 1–3 spell from the enemy hero at the start of combat and (100% chance) as soon as a spell is used in combat. It negates one level of an enemy hero’s Eagle Eye skill.",
             "imageFile": "images/secondarySkills/Basic_Eagle_Eye_large.png"
           },
           {
@@ -277,6 +277,27 @@
             "level": "Expert",
             "description": "Allows the hero to view an enemy hero’s level 1–5 spells in combat. It gives the hero a 50% chance to learn any level 1–5 spell from the enemy hero at the start of combat and (100% chance) as soon as a spell is used in combat. It negates three levels of an enemy hero’s Eagle Eye skill.",
             "imageFile": "images/secondarySkills/Expert_Eagle_Eye_large.png"
+          }
+        ]
+      },
+      {
+        "name": "Artillery",
+        "url": "https://heroes.thelazy.net/index.php/Artillery",
+        "levels": [
+          {
+            "level": "Basic",
+            "description": "Gives the hero control of the Ballista, Arrow Towers, and the Cannon. The Ballista has a 50% chance to inflict 200% base Damage. The Cannon has an increased chance to hit fortifications. The Ballista and the Cannon cannot be dealt more than 40% of their Health as Damage from any single damage source.",
+            "imageFile": "images/secondarySkills/Basic_Artillery_large.png"
+          },
+          {
+            "level": "Advanced",
+            "description": "The Ballista shoots twice and has a 75% chance to inflict 200% base Damage. The Cannon has an increased chance to hit fortifications and inflicts 200% base Damage to creatures.",
+            "imageFile": "images/secondarySkills/Advanced_Artillery_large.png"
+          },
+          {
+            "level": "Expert",
+            "description": "The Ballista shoots twice and has a 100% chance to inflict 200% base Damage. The Cannon precisely hits fortifications at maximum Damage and inflicts 300% base Damage to creatures.",
+            "imageFile": "images/secondarySkills/Expert_Artillery_large.png"
           }
         ]
       }
