@@ -10,6 +10,7 @@ Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https:/
 | External dwellings | [Creature dwelling](https://heroes.thelazy.net/index.php/Creature_dwelling) | 106 |
 | Adventure map objects | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 179 |
 | Creatures | [List of creatures](https://heroes.thelazy.net/index.php/List_of_creatures) | 189 |
+| Secondary skills | [Secondary skill](https://heroes.thelazy.net/index.php/Secondary_skill) | 30 |
 
 All include Horn of the Abyss content. Item counts are as of December 2026.
 
@@ -24,7 +25,7 @@ uv run homm3-scraper artifacts                      # one dataset
 uv run homm3-scraper artifacts external-dwellings   # several
 ```
 
-Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`. `uv run python -m homm3_scraper` works the same way.
+Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`. `uv run python -m homm3_scraper` works the same way.
 
 Pass `--limit N` to process only the first N table rows of each dataset, which is handy for a quick test.
 
@@ -38,18 +39,20 @@ output/
 ├── externalDwellings.json
 ├── adventureMapObjects.json
 ├── creatures.json
+├── secondarySkills.json
 └── images/
     ├── artifacts/
     ├── externalDwellings/
     ├── adventureMapObjects/
-    └── creatures/
+    ├── creatures/
+    └── secondarySkills/
 ```
 
 Each run overwrites the JSON file of each dataset it scrapes. Images that already exist are not downloaded again, so delete them to force a refresh.
 
 ## Data format
 
-Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects` or `creatures`) holding `generatedOn` (UTC timestamp), `count` and `items`.
+Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects`, `creatures` or `secondarySkills`) holding `generatedOn` (UTC timestamp), `count` and `items`.
 
 ### Artifact
 
@@ -148,6 +151,36 @@ uv run scripts/convert_creature_screenshots.py
 ```
 
 It reads `assets/creatures/screenshots/*.png`, named after the town, level and creature, e.g. `bulwark-lvl1+-kobold-foreman.png`, and writes e.g. `assets/creatures/Kobold_Foreman_(adventure_map).webp`: the creature on a transparent background, with its shadow in translucent black, like the wiki images. Unlike those, it is a single frame rather than an animation.
+
+### Secondary skill
+
+```json
+{
+  "name": "Archery",
+  "url": "https://heroes.thelazy.net/index.php/Archery",
+  "levels": [
+    {
+      "level": "Basic",
+      "description": "Increases the damage done by range attacking creatures by 10%.",
+      "imageFile": "images/secondarySkills/Basic_Archery_large.png"
+    },
+    {
+      "level": "Advanced",
+      "description": "Increases the damage done by range attacking creatures by 25%.",
+      "imageFile": "images/secondarySkills/Advanced_Archery_large.png"
+    },
+    {
+      "level": "Expert",
+      "description": "Increases the damage done by range attacking creatures by 50%.",
+      "imageFile": "images/secondarySkills/Expert_Archery_large.png"
+    }
+  ]
+}
+```
+
+- `levels`: `Basic`, `Advanced` and `Expert`, in that order, from the table on the skill's page
+- `description`: Horn of the Abyss text, with a newline between lines
+- `imageFile`: relative to `output/`
 
 ## Credits
 

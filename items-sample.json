@@ -254,5 +254,32 @@
         "imageFile": "images/creatures/Gold_Dragon_%28HotA%29_%28adventure_map%29.webp"
       }
     ]
+  },
+  "secondarySkills": {
+    "generatedOn": "2026-12-19T00:00:18+00:00",
+    "count": 1,
+    "items": [
+      {
+        "name": "Eagle Eye",
+        "url": "https://heroes.thelazy.net/index.php/Eagle_Eye",
+        "levels": [
+          {
+            "level": "Basic",
+            "description": "Allows the hero to view an enemy hero’s level 1–3 spells in combat. It gives the hero a 30% chance to learn any level 1 – 3 spell from the enemy hero at the start of combat and (100% chance) as soon as a spell is used in combat. It negates one level of an enemy hero’s Eagle Eye skill.",
+            "imageFile": "images/secondarySkills/Basic_Eagle_Eye_large.png"
+          },
+          {
+            "level": "Advanced",
+            "description": "Allows the hero to view an enemy hero’s level 1–4 spells in combat. It gives the hero a 40% chance to learn any level 1–4 spell from the enemy hero at the start of combat and (100% chance) as soon as a spell is used in combat. It negates two levels of an enemy hero’s Eagle Eye skill.",
+            "imageFile": "images/secondarySkills/Advanced_Eagle_Eye_large.png"
+          },
+          {
+            "level": "Expert",
+            "description": "Allows the hero to view an enemy hero’s level 1–5 spells in combat. It gives the hero a 50% chance to learn any level 1–5 spell from the enemy hero at the start of combat and (100% chance) as soon as a spell is used in combat. It negates three levels of an enemy hero’s Eagle Eye skill.",
+            "imageFile": "images/secondarySkills/Expert_Eagle_Eye_large.png"
+          }
+        ]
+      }
+    ]
   }
 }

@@ -1,5 +1,5 @@
-"""Data classes representing scraped artifacts, external dwellings, adventure map objects
-and creatures."""
+"""Data classes representing scraped artifacts, external dwellings, adventure map objects,
+creatures and secondary skills."""
 
 from __future__ import annotations
 
@@ -232,3 +232,51 @@ class AdventureMapObject:
 
     def all_image_files(self) -> list[str]:
         return self.image_files + self.visiting_scheme_image_files
+
+
+@dataclass
+class SkillLevel:
+    # "Basic", "Advanced" or "Expert".
+    level: str
+    description: str
+    image_file: str = ""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> SkillLevel:
+        return cls(
+            level=data["level"],
+            description=data.get("description", ""),
+            image_file=data.get("imageFile", ""),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "level": self.level,
+            "description": self.description,
+            "imageFile": self.image_file,
+        }
+
+
+@dataclass
+class SecondarySkill:
+    name: str
+    url: str = ""
+    levels: list[SkillLevel] = field(default_factory=list)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> SecondarySkill:
+        return cls(
+            name=data["name"],
+            url=data.get("url", ""),
+            levels=[SkillLevel.from_dict(level) for level in data.get("levels", [])],
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "url": self.url,
+            "levels": [level.to_dict() for level in self.levels],
+        }
+
+    def all_image_files(self) -> list[str]:
+        return [level.image_file for level in self.levels if level.image_file]
