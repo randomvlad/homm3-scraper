@@ -82,7 +82,7 @@ Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMap
 ```json
 {
   "name": "Dragon Cliffs",
-  "guardedBy": "Green Dragon x 3",
+  "guardedBy": "3x Green Dragon",
   "town": "Rampart",
   "units": [
     { "name": "Green Dragon", "level": 7, "cost": "2400 gold, 1 crystal", "growth": 1 }

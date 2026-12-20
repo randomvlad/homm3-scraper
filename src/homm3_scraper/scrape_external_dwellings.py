@@ -44,7 +44,7 @@ CORRECTIONS = {
         # The wiki lists it twice, as a Tower and a Neutral dwelling with two units each.
         ExternalDwelling(
             name="Golem Factory",
-            guarded_by="Gold Golem x 9, Diamond Golem x 6",
+            guarded_by="9x Gold Golem, 6x Diamond Golem",
             town="Neutral",
             units=[
                 DwellingUnit(name="Stone Golem", level=3, cost="150 gold", growth=6),
@@ -90,12 +90,12 @@ def parse_town(td) -> str:
 
 
 def parse_guards(td) -> str:
-    """E.g. "Green Dragon x 3", or "Gold Golem x 9, Diamond Golem x 6"."""
+    """E.g. "3x Green Dragon", or "9x Gold Golem, 6x Diamond Golem"."""
     guards = []
     for line in get_cell_lines(td):
         # Portraits can have a disambiguated name, e.g. "Mammoth (HotA) x6".
         match = re.fullmatch(r"(.+?)(?: \([^)]*\))? x\s*(\d+)", line)
-        guards.append(f"{match[1]} x {match[2]}" if match else line)
+        guards.append(f"{match[2]}x {match[1]}" if match else line)
     return ", ".join(guards)
 
 

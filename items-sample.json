@@ -42,7 +42,7 @@
       {
         "name": "Dragon Cliffs",
         "town": "Rampart",
-        "guardedBy": "Green Dragon x 3",
+        "guardedBy": "3x Green Dragon",
         "units": [
           {
             "name": "Green Dragon",
@@ -56,7 +56,7 @@
       },
       {
         "name": "Golem Factory",
-        "guardedBy": "Gold Golem x 9, Diamond Golem x 6",
+        "guardedBy": "9x Gold Golem, 6x Diamond Golem",
         "town": "Neutral",
         "units": [
           {
