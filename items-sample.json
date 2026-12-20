@@ -302,5 +302,131 @@
         ]
       }
     ]
+  },
+  "spells": {
+    "generatedOn": "2026-12-19T00:00:18+00:00",
+    "count": 5,
+    "items": [
+      {
+        "name": "Magic Arrow",
+        "school": "All",
+        "type": "Combat Damage",
+        "level": "1st",
+        "cost": "5/4",
+        "duration": "instant",
+        "effects": [
+          {
+            "type": "Basic",
+            "effect": "Causes a bolt of magical energy to strike the selected enemy unit, dealing (10 + (power x 10)) damage to it."
+          },
+          {
+            "type": "Advanced",
+            "effect": "Causes a bolt of magical energy to strike the selected enemy unit, dealing (20 + (power x 10)) damage to it."
+          },
+          {
+            "type": "Expert",
+            "effect": "Causes a bolt of magical energy to strike the selected enemy unit, dealing (30 + (power x 10)) damage to it."
+          }
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Magic_Arrow",
+        "imageFile": "images/spells/Magic_Arrow.png"
+      },
+      {
+        "name": "Fire Wall",
+        "school": "Fire Magic",
+        "type": "Combat Damage",
+        "level": "2nd",
+        "cost": "8/6",
+        "duration": "2 rounds",
+        "effects": [
+          {
+            "type": "Basic",
+            "effect": "Places a 2-hex wildfire on the battlefield at a point specified by the caster. Any units passing through the wall take (10 + (power x 15)) damage."
+          },
+          {
+            "type": "Advanced",
+            "effect": "Places a 3-hex wildfire on the battlefield at a point specified by the caster. Any units passing through the wall take (20 + (power x 15)) damage."
+          },
+          {
+            "type": "Expert",
+            "effect": "Places a 3-hex wildfire on the battlefield at a point specified by the caster. Any units passing through the wall take (50 + (power x 15)) damage."
+          }
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Fire_Wall",
+        "imageFile": "images/spells/Fire_Wall.png"
+      },
+      {
+        "name": "Haste",
+        "school": "Air Magic",
+        "type": "Combat Utility",
+        "level": "1st",
+        "cost": "6/5",
+        "duration": "1 rnd/sp",
+        "effects": [
+          {
+            "type": "Basic",
+            "effect": "Increases the speed of the selected allied unit by 3."
+          },
+          {
+            "type": "Advanced",
+            "effect": "Increases the speed of the selected allied unit by 5."
+          },
+          {
+            "type": "Expert",
+            "effect": "Increases the speed of all allied units by 5."
+          }
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Haste",
+        "imageFile": "images/spells/Haste.png"
+      },
+      {
+        "name": "Clone",
+        "school": "Water Magic",
+        "type": "Combat Utility",
+        "level": "4th",
+        "cost": "24/20",
+        "duration": "1 rnd/sp",
+        "effects": [
+          {
+            "type": "Basic",
+            "effect": "Creates a duplicate of target, allied troop level 1-5. The duplicate can attack but is dispelled if it receives any damage."
+          },
+          {
+            "type": "Advanced",
+            "effect": "Same as Basic Effect, except the duplicate may be of a level 1-6 troop."
+          },
+          {
+            "type": "Expert",
+            "effect": "Same as Basic Effect, except the duplicate may be of a level 1-7 troop."
+          }
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Clone",
+        "imageFile": "images/spells/Clone.png"
+      },
+      {
+        "name": "Visions",
+        "school": "All",
+        "type": "Adventure Map",
+        "level": "2nd",
+        "cost": "4/2",
+        "duration": "1 day",
+        "effects": [
+          {
+            "type": "Basic",
+            "effect": "Displays number of monsters in a wandering monster troop and whether or not the troop will offer to join the casting hero's army. Range is equal to power or three, whichever is greater."
+          },
+          {
+            "type": "Advanced",
+            "effect": "Same as basic effect, except an enemy hero's primary skill stats, and the composition and quantity of the hero's army can be viewed. Range is (power x 2) or three, whichever is greater."
+          },
+          {
+            "type": "Expert",
+            "effect": "Same as advanced effect, except an enemy town's statistics and garrison composition and quantity may be viewed. Range is (power x 3) or three, whichever is greater."
+          }
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Visions",
+        "imageFile": "images/spells/Visions.png"
+      }
+    ]
   }
 }

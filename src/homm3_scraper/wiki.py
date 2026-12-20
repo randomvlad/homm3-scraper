@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -90,6 +91,35 @@ def find_table(soup, columns, page_url, selector="table.wikitable"):
         if all(column in headers for column in columns):
             return table, {column: headers.index(column) for column in columns}
     raise ValueError(f"No table with columns {', '.join(columns)} found at {page_url}")
+
+
+def find_header_table(soup, header: str, page_url):
+    """Return the first table whose header row reads header."""
+    for table in soup.select("#mw-content-text table"):
+        th = table.find("th")
+        if th and th.get_text(strip=True) == header:
+            return table
+    raise ValueError(f"No table headed {header} found at {page_url}")
+
+
+def cell_text(tag) -> str:
+    """Convert a table cell to text, with a newline for each <br> or paragraph, and without
+    edition icons. Removes the icons from the tag."""
+    # Edition icons follow the text they apply to.
+    for img in tag.find_all("img", alt=EDITION_ICONS):
+        img.extract()
+
+    parts = []
+    for node in tag.descendants:
+        if node.name in ("br", "p"):
+            parts.append("\n")
+        elif isinstance(node, str):
+            # Newlines in the HTML source are not line breaks.
+            parts.append(re.sub(r"\s+", " ", node))
+    # Dropped icons can leave a space behind, e.g. "by 20% ." or "(power x 15 ))".
+    text = re.sub(r" +(?=[.,;)])", "", "".join(parts))
+    lines = (re.sub(r"\s+", " ", line).strip() for line in text.split("\n"))
+    return "\n".join(line for line in lines if line)
 
 
 def download_image(session, image_url, dest: Path):

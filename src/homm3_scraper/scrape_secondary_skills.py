@@ -11,12 +11,13 @@ from pathlib import Path
 from homm3_scraper.models import SecondarySkill, SkillLevel
 from homm3_scraper.wiki import (
     BASE_URL,
-    EDITION_ICONS,
     OUTPUT_DIR,
     PARSE_ERRORS,
     Dataset,
+    cell_text,
     download_image,
     fetch_soup,
+    find_header_table,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/Secondary_skill"
@@ -57,15 +58,6 @@ SOD_ONLY = "onlysod"
 logger = logging.getLogger(__name__)
 
 
-def find_header_table(soup, header: str, page_url):
-    """Return the first table whose header row reads header."""
-    for table in soup.select("#mw-content-text table"):
-        th = table.find("th")
-        if th and th.get_text(strip=True) == header:
-            return table
-    raise ValueError(f"No table headed {header} found at {page_url}")
-
-
 def parse_description(td, level: str) -> str:
     """Convert a level's cell to text, with a newline for each <br> or paragraph.
 
@@ -76,23 +68,8 @@ def parse_description(td, level: str) -> str:
     if label is None or label.get_text(strip=True) != f"{level}:":
         raise ValueError(f"expected {level} level, found {label}")
     label.extract()
-    # Edition icons follow the text they apply to.
-    for img in td.find_all("img", alt=EDITION_ICONS):
-        img.extract()
-
-    parts = []
-    for node in td.descendants:
-        if node.name in ("br", "p"):
-            parts.append("\n")
-        elif isinstance(node, str):
-            # Newlines in the HTML source are not line breaks.
-            parts.append(re.sub(r"\s+", " ", node))
-    # Dropped icons can leave a space behind, e.g. "by 20% ."
-    text = re.sub(r" +(?=[.,;])", "", "".join(parts))
     # Ranges are written either way, e.g. "level 1 – 3" and "level 1–4"; use the latter.
-    text = re.sub(r"(?<=\d) *([–-]) *(?=\d)", r"\1", text)
-    lines = (re.sub(r"\s+", " ", line).strip() for line in text.split("\n"))
-    text = "\n".join(line for line in lines if line)
+    text = re.sub(r"(?<=\d) *([–-]) *(?=\d)", r"\1", cell_text(td))
     if not text:
         raise ValueError(f"{level} level has no description")
     return text[0].upper() + text[1:]

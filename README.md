@@ -11,6 +11,7 @@ Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https:/
 | Adventure map objects | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 179 |
 | Creatures | [List of creatures](https://heroes.thelazy.net/index.php/List_of_creatures) | 189 |
 | Secondary skills | [Secondary skill](https://heroes.thelazy.net/index.php/Secondary_skill) | 30 |
+| Spells | [List of spells](https://heroes.thelazy.net/index.php/List_of_spells) | 70 |
 
 All include Horn of the Abyss content. Item counts are as of December 2026.
 
@@ -25,7 +26,7 @@ uv run homm3-scraper artifacts                      # one dataset
 uv run homm3-scraper artifacts external-dwellings   # several
 ```
 
-Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`. `uv run python -m homm3_scraper` works the same way.
+Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`, `spells`. `uv run python -m homm3_scraper` works the same way.
 
 Pass `--limit N` to process only the first N table rows of each dataset, which is handy for a quick test.
 
@@ -40,19 +41,21 @@ output/
 ├── adventureMapObjects.json
 ├── creatures.json
 ├── secondarySkills.json
+├── spells.json
 └── images/
     ├── artifacts/
     ├── externalDwellings/
     ├── adventureMapObjects/
     ├── creatures/
-    └── secondarySkills/
+    ├── secondarySkills/
+    └── spells/
 ```
 
 Each run overwrites the JSON file of each dataset it scrapes. Images that already exist are not downloaded again, so delete them to force a refresh.
 
 ## Data format
 
-Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects`, `creatures` or `secondarySkills`) holding `generatedOn` (UTC timestamp), `count` and `items`.
+Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects`, `creatures`, `secondarySkills` or `spells`) holding `generatedOn` (UTC timestamp), `count` and `items`.
 
 ### Artifact
 
@@ -180,6 +183,32 @@ It reads `assets/creatures/screenshots/*.png`, named after the town, level and c
 
 - `levels`: `Basic`, `Advanced` and `Expert`, in that order, from the table on the skill's page
 - `description`: Horn of the Abyss text, with a newline between lines
+- `imageFile`: relative to `output/`
+
+### Spell
+
+```json
+{
+  "name": "Haste",
+  "school": "Air Magic",
+  "type": "Combat Utility",
+  "level": "1st",
+  "cost": "6/5",
+  "duration": "1 rnd/sp",
+  "effects": [
+    { "type": "Basic", "effect": "Increases the speed of the selected allied unit by 3." },
+    { "type": "Advanced", "effect": "Increases the speed of the selected allied unit by 5." },
+    { "type": "Expert", "effect": "Increases the speed of all allied units by 5." }
+  ],
+  "url": "https://heroes.thelazy.net/index.php/Haste",
+  "imageFile": "images/spells/Haste.png"
+}
+```
+
+- `school`: `All`, `Air Magic`, `Earth Magic`, `Fire Magic` or `Water Magic`
+- `type`: `Combat Damage`, `Combat Utility` or `Adventure Map`, from the table the spell is listed in
+- `level`, `cost`, `duration`: as the table on the spell's page gives them, except that a level is always an ordinal such as `3rd`
+- `effects`: `Basic`, `Advanced` and `Expert`, in that order, from the table on the spell's page, with Horn of the Abyss values where they differ
 - `imageFile`: relative to `output/`
 
 ## Credits

@@ -1,5 +1,5 @@
 """Data classes representing scraped artifacts, external dwellings, adventure map objects,
-creatures and secondary skills."""
+creatures, secondary skills and spells."""
 
 from __future__ import annotations
 
@@ -280,3 +280,64 @@ class SecondarySkill:
 
     def all_image_files(self) -> list[str]:
         return [level.image_file for level in self.levels if level.image_file]
+
+
+@dataclass
+class SpellEffect:
+    # "Basic", "Advanced" or "Expert".
+    type: str
+    effect: str
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> SpellEffect:
+        return cls(type=data["type"], effect=data.get("effect", ""))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"type": self.type, "effect": self.effect}
+
+
+@dataclass
+class Spell:
+    name: str
+    # "All", "Air Magic", "Earth Magic", "Fire Magic" or "Water Magic".
+    school: str
+    # "Combat Damage", "Combat Utility" or "Adventure Map".
+    spell_type: str
+    # E.g. "1st".
+    level: str
+    # Spell points, as the wiki gives them, e.g. "5/4".
+    cost: str
+    duration: str
+    effects: list[SpellEffect] = field(default_factory=list)
+    url: str = ""
+    image_file: str = ""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Spell:
+        return cls(
+            name=data["name"],
+            school=data.get("school", ""),
+            spell_type=data.get("type", ""),
+            level=data.get("level", ""),
+            cost=data.get("cost", ""),
+            duration=data.get("duration", ""),
+            effects=[SpellEffect.from_dict(e) for e in data.get("effects", [])],
+            url=data.get("url", ""),
+            image_file=data.get("imageFile", ""),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "school": self.school,
+            "type": self.spell_type,
+            "level": self.level,
+            "cost": self.cost,
+            "duration": self.duration,
+            "effects": [e.to_dict() for e in self.effects],
+            "url": self.url,
+            "imageFile": self.image_file,
+        }
+
+    def all_image_files(self) -> list[str]:
+        return [self.image_file] if self.image_file else []
