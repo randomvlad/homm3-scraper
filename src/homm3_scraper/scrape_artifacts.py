@@ -30,9 +30,31 @@ COLUMNS = ("Artifact", "Slot", "Class", "Cost", "Effect", "Combination")
 LOG_TAG = "ARTIFACT"
 LOG_EMOJI = "🏺"
 
+# Class of the content shown only for The Shadow of Death edition, which the wiki gives
+# beside the Horn of the Abyss content, e.g. "15% 30% Necromancy" for HotA then SoD.
+SOD_ONLY = "onlysod"
+
+# Artifact name -> description of an effect to remove. Notes about The Shadow of Death
+# that don't apply with Horn of the Abyss as the baseline.
+REMOVED_EFFECTS = {"Badge of Courage": "Bug: immunity to Mind spells (fixed in Horn of the Abyss)"}
+
 logger = logging.getLogger(__name__)
 
 SKILL_PATTERN = re.compile(r"([+-]\d+)\s*(Attack|Defense|Power|Knowledge)\s*skill", re.IGNORECASE)
+# A single "+N Luck" or "+N Morale" bonus, e.g. one part of "+1 Luck, +1 Morale".
+LUCK_MORALE_PATTERN = re.compile(r"[+-]\d+\s*(?:Luck|Morale)", re.IGNORECASE)
+
+
+def split_luck_morale(text: str) -> list[str]:
+    """Split a line made up only of comma-separated Luck/Morale bonuses into its parts.
+
+    "+1 Luck, +1 Morale" becomes ["+1 Luck", "+1 Morale"]; any other line is
+    returned unchanged as a single item.
+    """
+    parts = [part.strip() for part in text.split(",")]
+    if len(parts) > 1 and all(LUCK_MORALE_PATTERN.fullmatch(part) for part in parts):
+        return parts
+    return [text]
 
 
 def get_cell_lines(td):
@@ -67,7 +89,9 @@ def parse_effect_cell(td) -> list[Effect]:
 
     All "+N Attack/Defense/Power/Knowledge skill" bonuses, even when spread over
     several lines, are combined into a single leading "primary_skill" effect.
-    Anything else is kept verbatim as "text" effects so no information is lost.
+    Anything else is kept verbatim as "text" effects so no information is lost,
+    except that combined Luck/Morale bonuses ("+1 Luck, +1 Morale") become one
+    "text" effect per bonus.
     """
     skills: dict[str, int] = {}
     text_effects = []
@@ -80,7 +104,9 @@ def parse_effect_cell(td) -> list[Effect]:
         if remainder != line:
             remainder = re.sub(r"\s{2,}", " ", remainder).strip(" ,")
         if remainder:
-            text_effects.append(Effect(type="text", description=remainder))
+            text_effects.extend(
+                Effect(type="text", description=part) for part in split_luck_morale(remainder)
+            )
 
     if skills:
         return [Effect(type="primary_skill", **skills), *text_effects]
@@ -94,6 +120,10 @@ def parse_combo_cell(td):
 
 def parse_row(tr, columns) -> tuple[Artifact, str]:
     """Parse a row into its artifact and the image URL."""
+    # Values that differ between editions are given for both; keep Horn of the Abyss.
+    for tag in tr.select(f".{SOD_ONLY}"):
+        tag.extract()
+
     tds = tr.find_all("td", recursive=False)
     artifact_td, slot_td, class_td, cost_td, effect_td, combo_td = (
         tds[columns[column]] for column in COLUMNS
@@ -116,12 +146,19 @@ def parse_row(tr, columns) -> tuple[Artifact, str]:
     cost_digits = re.sub(r"\D", "", cost_td.get_text(strip=True))
     cost = int(cost_digits) if cost_digits else None
 
+    effects = parse_effect_cell(effect_td)
+    if removed := REMOVED_EFFECTS.get(name):
+        kept = [effect for effect in effects if effect.description != removed]
+        if len(kept) == len(effects):
+            logger.warning("Effect to remove from %s not found: %s", name, removed)
+        effects = kept
+
     artifact = Artifact(
         name=name,
         slot=slot,
         artifact_class=artifact_class,
         cost=cost,
-        effect=parse_effect_cell(effect_td),
+        effect=effects,
         combo=parse_combo_cell(combo_td),
         url=urllib.parse.urljoin(BASE_URL, link["href"]),
         image_file=f"{IMAGE_PATH}/{image_filename}",
