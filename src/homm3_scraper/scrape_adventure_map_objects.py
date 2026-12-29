@@ -1,6 +1,7 @@
 """Scrape the HoMM3 adventure map objects from heroes.thelazy.net into
 output/adventureMapObjects.json, and download each object's images and visiting
-schemes into output/images/adventureMapObjects."""
+schemes into output/images/adventureMapObjects. Animated object images are converted to
+GIF."""
 
 import logging
 import re
@@ -8,6 +9,7 @@ import urllib.parse
 from dataclasses import replace
 from pathlib import Path
 
+from homm3_scraper.images import webp_to_gif
 from homm3_scraper.models import AdventureMapObject
 from homm3_scraper.wiki import (
     BASE_URL,
@@ -100,6 +102,44 @@ REPLACEMENTS = {
             (SUBTERRANEAN, "Cartographer_(subterranean)", "Cartographer_(subterranean)_(vs)"),
         ]
     ],
+}
+
+# Objects whose image is replaced by another one, by name: URL of the image. Their row
+# images show several variants of the object in turn, these an animation of one.
+IMAGE_REPLACEMENTS = {
+    "Crypt": f"{BASE_URL}/images/3/38/Crypt.webp",
+    "Ivory Tower": f"{BASE_URL}/images/f/f0/Ivory_Tower.webp",
+}
+
+# Objects whose images are kept as WebP instead of being converted to GIF, by name or by
+# (name, environment). Most of their images show several variants of the object in turn,
+# e.g. "Black_Tower_3in1.webp", rather than an animation.
+STILL_IMAGES = {
+    "Abandoned Mine",
+    "Black Tower",
+    "Boat",
+    "Border Gate",
+    "Border Guard",
+    ("Cartographer", LAND),
+    ("Cartographer", SUBTERRANEAN),
+    "Churchyard",
+    ("Garrison", LAND),
+    "Hill Fort",
+    "Keymaster's Tent",
+    "Obelisk",
+    ("Pandora's Box", LAND),
+    ("Prison", LAND),
+    "Resource Mercury",
+    "Resource Ore",
+    "Resource Sulfur",
+    "Resource Wood",
+    ("Seer's Hut", LAND),
+    ("Shrine of Magic Gesture", WATER),
+    ("Shrine of Magic Incantation", WATER),
+    ("Shrine of Magic Thought", WATER),
+    "Subterranean Gate",
+    "Town",
+    "Trading Post",
 }
 
 # Objects whose visiting schemes are not saved, by name or by (name, environment). They
@@ -317,9 +357,20 @@ def split_by_environment(map_object: AdventureMapObject) -> list[AdventureMapObj
     ]
 
 
-def keeps_visiting_scheme(map_object: AdventureMapObject) -> bool:
-    name, environment = map_object.name, map_object.environment
-    return name not in NO_VISITING_SCHEME and (name, environment) not in NO_VISITING_SCHEME
+def is_listed(map_object: AdventureMapObject, listed: set) -> bool:
+    """Whether the object is in a set of names and (name, environment) pairs."""
+    return map_object.name in listed or (map_object.name, map_object.environment) in listed
+
+
+def replace_image(map_object: AdventureMapObject, image_urls: dict[str, str]):
+    """Replace the object's images by the one in IMAGE_REPLACEMENTS, if any, adding its URL
+    to image_urls."""
+    url = IMAGE_REPLACEMENTS.get(map_object.name)
+    if url is None:
+        return
+    image_file = f"{IMAGE_PATH}/{Path(urllib.parse.urlsplit(url).path).name}"
+    map_object.image_files = [image_file]
+    image_urls[image_file] = url
 
 
 def merge_images(target: AdventureMapObject, other: AdventureMapObject):
@@ -333,6 +384,18 @@ def merge_images(target: AdventureMapObject, other: AdventureMapObject):
 def download_images(session, map_object: AdventureMapObject, image_urls: dict[str, str]):
     for image_file in map_object.image_files + map_object.visiting_scheme_image_files:
         download_image(session, image_urls[image_file], OUTPUT_DIR / image_file)
+
+
+def convert_animations(map_object: AdventureMapObject):
+    """Point the object's animated images to GIFs converted from them, unless it is in
+    STILL_IMAGES."""
+    if is_listed(map_object, STILL_IMAGES):
+        return
+    image_files = []
+    for image_file in map_object.image_files:
+        gif = webp_to_gif(OUTPUT_DIR / image_file)
+        image_files.append(gif.relative_to(OUTPUT_DIR).as_posix() if gif else image_file)
+    map_object.image_files = image_files
 
 
 def scrape(session, limit=None) -> list[AdventureMapObject]:
@@ -369,13 +432,14 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
                     for line in row_object.description.replace(removed, "").split("\n")
                     if line.strip()
                 )
+            replace_image(row_object, image_urls)
             if row_object.name in REPLACEMENTS:
                 env_objects = [replace(item) for item in REPLACEMENTS[row_object.name]]
             else:
                 env_objects = split_by_environment(row_object)
 
             for map_object in env_objects:
-                if not keeps_visiting_scheme(map_object):
+                if is_listed(map_object, NO_VISITING_SCHEME):
                     map_object.visiting_scheme_image_files = []
                 key = (map_object.name, map_object.environment, map_object.description)
                 if key in objects:
@@ -395,6 +459,9 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
                 )
                 download_images(session, map_object, image_urls)
 
+    # Once all rows are merged, as merged objects can gain images.
+    for map_object in objects.values():
+        convert_animations(map_object)
     return list(objects.values())
 
 

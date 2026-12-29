@@ -116,6 +116,7 @@ Where stats differ between editions, the Horn of the Abyss values are used. A fe
 - `environment`: `Land`, `Water` or `Subterranean`; an object found in several environments has one item for each
 - `description`: Horn of the Abyss text, with a newline between lines
 - `imageFiles`, `visitingSchemeImageFiles`: relative to `output/`
+- `imageFiles` of an animated object are GIFs converted from the wiki's WebP, the same way as for external dwellings (see above). Objects whose WebP shows a different variant in each frame instead of an animation, such as `Black_Tower_3in1.webp`, keep their WebP; see `STILL_IMAGES`. Crypt and Ivory Tower use an animated image in place of the one in their row; see `IMAGE_REPLACEMENTS`.
 
 Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAMED` and `REPLACEMENTS` in [`scrape_adventure_map_objects.py`](src/homm3_scraper/scrape_adventure_map_objects.py).
 
