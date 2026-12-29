@@ -1,7 +1,7 @@
 {
   "artifacts": {
     "generatedOn": "2026-12-12T01:47:09+00:00",
-    "count": 1,
+    "count": 2,
     "items": [
       {
         "name": "Centaur's Axe",
@@ -17,6 +17,21 @@
         "combo": "",
         "url": "https://heroes.thelazy.net/index.php/Centaur%27s_Axe",
         "imageFile": "images/artifacts/Artifact_Centaur's_Axe.gif"
+      },
+      {
+        "name": "Vial of Dragon Blood",
+        "slot": "Misc",
+        "class": "Relic",
+        "cost": 20000,
+        "effect": [
+          {
+            "type": "text",
+            "description": "Allied Dragons gain +5 attack skill and +5 defense skill"
+          }
+        ],
+        "combo": "",
+        "url": "https://heroes.thelazy.net/index.php/Vial_of_Dragon_Blood",
+        "imageFile": "images/artifacts/Artifact_Vial_of_Dragon_Blood.gif"
       }
     ]
   },

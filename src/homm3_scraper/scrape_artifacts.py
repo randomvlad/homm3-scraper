@@ -38,6 +38,15 @@ SOD_ONLY = "onlysod"
 # that don't apply with Horn of the Abyss as the baseline.
 REMOVED_EFFECTS = {"Badge of Courage": "Bug: immunity to Mind spells (fixed in Horn of the Abyss)"}
 
+# Artifact name -> effects that replace the parsed ones. The wiki words the Vial of Dragon
+# Blood's bonus like a hero's primary skills ("+5 Attack skill, +5 Defense skill to allied
+# Dragons"), but it goes to the Dragons, not the hero, so keep it as a single text effect.
+REPLACED_EFFECTS = {
+    "Vial of Dragon Blood": [
+        Effect(type="text", description="Allied Dragons gain +5 attack skill and +5 defense skill")
+    ],
+}
+
 logger = logging.getLogger(__name__)
 
 SKILL_PATTERN = re.compile(r"([+-]\d+)\s*(Attack|Defense|Power|Knowledge)\s*skill", re.IGNORECASE)
@@ -152,6 +161,8 @@ def parse_row(tr, columns) -> tuple[Artifact, str]:
         if len(kept) == len(effects):
             logger.warning("Effect to remove from %s not found: %s", name, removed)
         effects = kept
+    if replaced := REPLACED_EFFECTS.get(name):
+        effects = list(replaced)
 
     artifact = Artifact(
         name=name,
