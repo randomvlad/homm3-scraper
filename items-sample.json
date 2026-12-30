@@ -446,5 +446,71 @@
         "imageFile": "images/spells/Visions.png"
       }
     ]
+  },
+  "warMachines": {
+    "generatedOn": "2026-12-30T01:47:09+00:00",
+    "count": 5,
+    "items": [
+      {
+        "name": "Ballista",
+        "attack": 10,
+        "defense": 10,
+        "shots": 24,
+        "damage": "(2–3) * (hero's attack + 5)",
+        "health": 250,
+        "cost": "1500 gold",
+        "special": "War Machine. Shoots.",
+        "url": "https://heroes.thelazy.net/index.php/War_Machine",
+        "imageFile": "images/warMachines/20250130224431!Creature_Ballista.png"
+      },
+      {
+        "name": "Ammo Cart",
+        "attack": 0,
+        "defense": 5,
+        "shots": 0,
+        "damage": "0",
+        "health": 100,
+        "cost": "1000 gold",
+        "special": "War Machine. Provides unlimited shots to creatures and War Machines.",
+        "url": "https://heroes.thelazy.net/index.php/War_Machine",
+        "imageFile": "images/warMachines/20250130224508!Creature_Ammo_Cart.png"
+      },
+      {
+        "name": "First Aid Tent",
+        "attack": 0,
+        "defense": 0,
+        "shots": 0,
+        "damage": "0",
+        "health": 75,
+        "cost": "750 gold",
+        "special": "War Machine. Heals Health.",
+        "url": "https://heroes.thelazy.net/index.php/War_Machine",
+        "imageFile": "images/warMachines/Creature_First_Aid_Tent.png"
+      },
+      {
+        "name": "Catapult",
+        "attack": 10,
+        "defense": 10,
+        "shots": 24,
+        "damage": "0",
+        "health": 1000,
+        "cost": "N/A",
+        "special": "War Machine. Attacks siege walls.",
+        "url": "https://heroes.thelazy.net/index.php/War_Machine",
+        "imageFile": "images/warMachines/20250130224457!Creature_Catapult.png"
+      },
+      {
+        "name": "Cannon",
+        "attack": 20,
+        "defense": 10,
+        "shots": 8,
+        "damage": "(4–7) * (hero's attack + 1)",
+        "health": 250,
+        "cost": "3000 gold",
+        "special": "War Machine. Shoots. Attacks siege walls.",
+        "url": "https://heroes.thelazy.net/index.php/War_Machine",
+        "imageFile": "images/warMachines/20250130224450!Creature_Cannon.png"
+      }
+    ]
   }
 }

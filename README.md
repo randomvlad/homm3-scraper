@@ -12,6 +12,7 @@ Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https:/
 | Creatures | [List of creatures](https://heroes.thelazy.net/index.php/List_of_creatures) | 189 |
 | Secondary skills | [Secondary skill](https://heroes.thelazy.net/index.php/Secondary_skill) | 30 |
 | Spells | [List of spells](https://heroes.thelazy.net/index.php/List_of_spells) | 70 |
+| War machines | [War Machine](https://heroes.thelazy.net/index.php/War_Machine) | 5 |
 
 All include Horn of the Abyss content. Item counts are as of December 2026.
 
@@ -26,7 +27,7 @@ uv run homm3-scraper artifacts                      # one dataset
 uv run homm3-scraper artifacts external-dwellings   # several
 ```
 
-Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`, `spells`. `uv run python -m homm3_scraper` works the same way.
+Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`, `spells`, `war-machines`. `uv run python -m homm3_scraper` works the same way.
 
 Pass `--limit N` to process only the first N table rows of each dataset, which is handy for a quick test.
 
@@ -42,13 +43,15 @@ output/
 ├── creatures.json
 ├── secondarySkills.json
 ├── spells.json
+├── warMachines.json
 └── images/
     ├── artifacts/
     ├── externalDwellings/
     ├── adventureMapObjects/
     ├── creatures/
     ├── secondarySkills/
-    └── spells/
+    ├── spells/
+    └── warMachines/
 ```
 
 Each run overwrites the JSON file of each dataset it scrapes. Images that already exist are not downloaded again, so delete them to force a refresh.
@@ -66,7 +69,7 @@ Copies every `output/*.json` file, and only the images they reference, into `wor
 
 ## Data format
 
-Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects`, `creatures`, `secondarySkills` or `spells`) holding `generatedOn` (UTC timestamp), `count` and `items`.
+Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects`, `creatures`, `secondarySkills`, `spells` or `warMachines`) holding `generatedOn` (UTC timestamp), `count` and `items`.
 
 ### Artifact
 
@@ -225,6 +228,31 @@ It reads `assets/creatures/screenshots/*.png`, named after the town, level and c
 - `level`, `cost`, `duration`: as the table on the spell's page gives them, except that a level is always an ordinal such as `3rd`
 - `effects`: `Basic`, `Advanced` and `Expert`, in that order, from the table on the spell's page, with Horn of the Abyss values where they differ
 - `imageFile`: relative to `output/`
+
+### War machine
+
+```json
+{
+  "name": "Cannon",
+  "attack": 20,
+  "defense": 10,
+  "shots": 8,
+  "damage": "(4–7) * (hero's attack + 1)",
+  "health": 250,
+  "cost": "3000 gold",
+  "special": "War Machine. Shoots. Attacks siege walls.",
+  "url": "https://heroes.thelazy.net/index.php/War_Machine",
+  "imageFile": "images/warMachines/20250130224450!Creature_Cannon.png"
+}
+```
+
+- `shots`: `0` for war machines that do not shoot
+- `damage`: `0`, or the formula the wiki gives for war machines whose damage depends on the hero's attack
+- `cost`: `N/A` for the Catapult, which cannot be bought
+- `url`: the War Machine page, which describes all of them
+- `imageFile`: from the URLs in `IMAGE_URLS` in [`scrape_war_machines.py`](src/homm3_scraper/scrape_war_machines.py), mostly earlier versions of the wiki's images. Relative to `output/`
+
+Where stats differ between editions, the Horn of the Abyss values are used.
 
 ## Credits
 

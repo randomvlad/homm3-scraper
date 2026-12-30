@@ -14,6 +14,7 @@ from homm3_scraper import (
     scrape_external_dwellings,
     scrape_secondary_skills,
     scrape_spells,
+    scrape_war_machines,
 )
 from homm3_scraper.wiki import Dataset, configure_logging, summarize, write_output
 
@@ -27,6 +28,7 @@ DATASETS = {
         scrape_creatures.DATASET,
         scrape_secondary_skills.DATASET,
         scrape_spells.DATASET,
+        scrape_war_machines.DATASET,
     )
 }
 

@@ -1,5 +1,5 @@
 """Data classes representing scraped artifacts, external dwellings, adventure map objects,
-creatures, secondary skills and spells."""
+creatures, secondary skills, spells and war machines."""
 
 from __future__ import annotations
 
@@ -338,6 +338,54 @@ class Spell:
             "cost": self.cost,
             "duration": self.duration,
             "effects": [e.to_dict() for e in self.effects],
+            "url": self.url,
+            "imageFile": self.image_file,
+        }
+
+    def all_image_files(self) -> list[str]:
+        return [self.image_file] if self.image_file else []
+
+
+@dataclass
+class WarMachine:
+    name: str
+    attack: int
+    defense: int
+    shots: int
+    # E.g. "0", or a formula such as "(4–7) * (hero's attack + 1)".
+    damage: str
+    health: int
+    # E.g. "1500 gold", or "N/A".
+    cost: str
+    special: str = ""
+    url: str = ""
+    image_file: str = ""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> WarMachine:
+        return cls(
+            name=data["name"],
+            attack=data["attack"],
+            defense=data["defense"],
+            shots=data["shots"],
+            damage=data.get("damage", ""),
+            health=data["health"],
+            cost=data.get("cost", ""),
+            special=data.get("special", ""),
+            url=data.get("url", ""),
+            image_file=data.get("imageFile", ""),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "attack": self.attack,
+            "defense": self.defense,
+            "shots": self.shots,
+            "damage": self.damage,
+            "health": self.health,
+            "cost": self.cost,
+            "special": self.special,
             "url": self.url,
             "imageFile": self.image_file,
         }
