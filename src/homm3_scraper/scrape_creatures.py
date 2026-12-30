@@ -1,5 +1,6 @@
 """Scrape the HoMM3 creature list from heroes.thelazy.net into output/creatures.json, and
-download each creature's adventure map image into output/images/creatures."""
+download each creature's adventure map image into output/images/creatures. Animated
+images are converted to GIF."""
 
 import hashlib
 import logging
@@ -7,6 +8,7 @@ import re
 import shutil
 import urllib.parse
 
+from homm3_scraper.images import webp_to_gif
 from homm3_scraper.models import Creature
 from homm3_scraper.wiki import (
     ASSETS_DIR,
@@ -219,7 +221,8 @@ def scrape(session, limit=None) -> list[Creature]:
         logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, creature.name)
         image_name = save_image(session, creature, adventure_map_images, portraits)
         if image_name:
-            creature.image_file = f"{IMAGE_PATH}/{image_name}"
+            gif = webp_to_gif(IMAGE_DIR / image_name)
+            creature.image_file = f"{IMAGE_PATH}/{gif.name if gif else image_name}"
     return creatures
 
 
