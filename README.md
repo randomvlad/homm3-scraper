@@ -55,6 +55,15 @@ Each run overwrites the JSON file of each dataset it scrapes. Images that alread
 
 PNG images are set to 72 DPI, their EXIF removed, as some on the wiki have a high DPI that makes macOS (and the Alfred workflow) show them smaller. This applies to images already downloaded too. WebP and GIF images carry no DPI.
 
+### Deploying to the Alfred workflow
+
+```sh
+uv run scripts/deploy_to_alfred.py --dry-run   # show what would change
+uv run scripts/deploy_to_alfred.py
+```
+
+Copies every `output/*.json` file, and only the images they reference, into `workflow/data/` of the alfred-homm3 repository. That repository is found at `--alfred-dir`, else at `$ALFRED_HOMM3_DIR`, else next to this one. Only new or changed files are copied. Images that are in the workflow's image folders but no longer referenced (such as WebP images replaced by GIFs) are removed. If a referenced image is missing from `output/`, nothing is copied. Afterwards, run `python3 scripts/build_data.py` in alfred-homm3.
+
 ## Data format
 
 Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects`, `creatures`, `secondarySkills` or `spells`) holding `generatedOn` (UTC timestamp), `count` and `items`.
