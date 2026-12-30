@@ -1,8 +1,11 @@
-"""Convert animated WebP images to GIF, which the Alfred workflow shows animated (it shows
-WebP as a still image)."""
+"""Prepare downloaded images for the Alfred workflow: set PNG resolution to 72 DPI, and
+convert animated WebP images to GIF, which the workflow shows animated (it shows WebP as a
+still image)."""
 
 import itertools
 import logging
+import struct
+import zlib
 from pathlib import Path
 
 from PIL import Image, ImageSequence, UnidentifiedImageError
@@ -18,7 +21,62 @@ LEATHER_BACKGROUND = (53, 33, 16)
 MAX_COLORS = 255
 TRANSPARENT_INDEX = 255
 
+# Resolution of the images. macOS draws an image at its pixel size scaled by 72 / DPI, so
+# a higher DPI makes it look smaller in Alfred.
+DPI = 72
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+# pHYs chunk body: pixels per meter on x and y, then unit 1 (meter).
+PNG_PHYS = struct.pack(">IIB", *[round(DPI / 0.0254)] * 2, 1)
+# EXIF can hold a resolution of its own, which macOS also reads.
+PNG_DROPPED_CHUNKS = {b"pHYs", b"eXIf"}
+
 logger = logging.getLogger(__name__)
+
+
+def png_chunk(chunk_type: bytes, body: bytes) -> bytes:
+    crc = zlib.crc32(chunk_type + body)
+    return struct.pack(">I", len(body)) + chunk_type + body + struct.pack(">I", crc)
+
+
+def set_dpi(path: Path):
+    """Set a PNG image's resolution to DPI, removing its EXIF, and rewrite the file if that
+    changes it. The image data is kept byte for byte.
+
+    Other formats are left as is: the wiki's WebP and GIF images carry no resolution, so
+    they show at 72 DPI already. A missing or malformed PNG is left as is (logged).
+    """
+    if path.suffix.lower() != ".png" or not path.is_file():
+        return
+    data = path.read_bytes()
+    if not data.startswith(PNG_SIGNATURE):
+        logger.warning("Not a PNG, kept its DPI as is: %s", path)
+        return
+
+    chunks = []
+    offset = len(PNG_SIGNATURE)
+    while offset < len(data):
+        if offset + 8 > len(data):
+            logger.warning("Truncated PNG, kept its DPI as is: %s", path)
+            return
+        length, chunk_type = struct.unpack(">I4s", data[offset : offset + 8])
+        end = offset + 12 + length
+        if end > len(data):
+            logger.warning("Truncated PNG, kept its DPI as is: %s", path)
+            return
+        chunks.append((chunk_type, data[offset:end]))
+        offset = end
+    if not chunks or chunks[0][0] != b"IHDR":
+        logger.warning("PNG does not start with IHDR, kept its DPI as is: %s", path)
+        return
+
+    # pHYs must come before the image data: put it right after the IHDR header.
+    rewritten = PNG_SIGNATURE + chunks[0][1] + png_chunk(b"pHYs", PNG_PHYS)
+    rewritten += b"".join(
+        raw for chunk_type, raw in chunks[1:] if chunk_type not in PNG_DROPPED_CHUNKS
+    )
+    if rewritten != data:
+        path.write_bytes(rewritten)
 
 
 def flatten(frame: Image.Image, background: RGB) -> tuple[Image.Image, Image.Image]:

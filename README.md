@@ -53,6 +53,8 @@ output/
 
 Each run overwrites the JSON file of each dataset it scrapes. Images that already exist are not downloaded again, so delete them to force a refresh.
 
+PNG images are set to 72 DPI, their EXIF removed, as some on the wiki have a high DPI that makes macOS (and the Alfred workflow) show them smaller. This applies to images already downloaded too. WebP and GIF images carry no DPI.
+
 ## Data format
 
 Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects`, `creatures`, `secondarySkills` or `spells`) holding `generatedOn` (UTC timestamp), `count` and `items`.

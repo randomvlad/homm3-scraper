@@ -13,6 +13,8 @@ from typing import Any
 import requests
 from bs4 import BeautifulSoup
 
+from homm3_scraper.images import set_dpi
+
 BASE_URL = "https://heroes.thelazy.net"
 OUTPUT_DIR = Path(__file__).resolve().parents[2] / "output"
 # Images made by hand for items the wiki has none for.
@@ -123,17 +125,19 @@ def cell_text(tag) -> str:
 
 
 def download_image(session, image_url, dest: Path):
-    """Download an image to dest, unless it already exists. A failure is logged, not raised."""
-    if dest.exists():
-        return
-    try:
-        resp = session.get(image_url, headers={"User-Agent": USER_AGENT}, timeout=30)
-        resp.raise_for_status()
-    except requests.RequestException as exc:
-        logger.warning("Failed to download %s: %s", image_url, exc)
-        return
-    dest.write_bytes(resp.content)
-    time.sleep(0.1)
+    """Download an image to dest, unless it already exists, and set its resolution to 72 DPI.
+    The resolution is set on an existing image too, so a run fixes earlier downloads.
+    A failure is logged, not raised."""
+    if not dest.exists():
+        try:
+            resp = session.get(image_url, headers={"User-Agent": USER_AGENT}, timeout=30)
+            resp.raise_for_status()
+        except requests.RequestException as exc:
+            logger.warning("Failed to download %s: %s", image_url, exc)
+            return
+        dest.write_bytes(resp.content)
+        time.sleep(0.1)
+    set_dpi(dest)
 
 
 def write_output(dataset: Dataset, items, generated_on: str):
