@@ -12,6 +12,7 @@ from homm3_scraper import (
     scrape_artifacts,
     scrape_creatures,
     scrape_external_dwellings,
+    scrape_heroes,
     scrape_secondary_skills,
     scrape_spells,
     scrape_war_machines,
@@ -29,6 +30,7 @@ DATASETS = {
         scrape_secondary_skills.DATASET,
         scrape_spells.DATASET,
         scrape_war_machines.DATASET,
+        scrape_heroes.DATASET,
     )
 }
 

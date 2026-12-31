@@ -512,5 +512,108 @@
         "imageFile": "images/warMachines/20250130224450!Creature_Cannon.png"
       }
     ]
+  },
+  "heroes": {
+    "generatedOn": "2026-12-30T01:47:09+00:00",
+    "count": 3,
+    "items": [
+      {
+        "name": "Eikthurn",
+        "race": "Jotunn",
+        "gender": "Male",
+        "class": "Chieftain",
+        "town": "Bulwark",
+        "attack": 0,
+        "defense": 4,
+        "power": 1,
+        "knowledge": 1,
+        "movement": 1921,
+        "specialty": "Increases the Speed of allied Mountain Rams and Argali by 1 and their Attack and Defense skills by 20% for every 2 levels (rounded up).",
+        "skills": [
+          {
+            "name": "Armorer",
+            "level": "Basic"
+          },
+          {
+            "name": "Logistics",
+            "level": "Basic"
+          }
+        ],
+        "spells": [],
+        "starterArmy": [
+          "6–8 Mountain Ram",
+          "6–8 Mountain Ram",
+          "6–8 Mountain Ram"
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Eikthurn",
+        "imageFile": "images/warMachines/Hero_Eikthurn.png"
+      },
+      {
+        "name": "Gem",
+        "race": "Human",
+        "gender": "Female",
+        "class": "Druid",
+        "town": "Rampart",
+        "attack": 0,
+        "defense": 2,
+        "power": 1,
+        "knowledge": 2,
+        "movement": 1700,
+        "specialty": "Receives a 5% per level bonus to bonus Health provided by the First Aid Tent.",
+        "skills": [
+          {
+            "name": "First Aid",
+            "level": "Basic"
+          },
+          {
+            "name": "Wisdom",
+            "level": "Basic"
+          }
+        ],
+        "spells": [
+          "Summon Boat or Bless (on maps with no water)"
+        ],
+        "starterArmy": [
+          "12–24 Centaur",
+          "1 First Aid Tent",
+          "2–4 Wood Elf"
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Gem",
+        "imageFile": "images/warMachines/Hero_Gem_(HotA).png"
+      },
+      {
+        "name": "Vokial",
+        "race": "Vampire",
+        "gender": "Male",
+        "class": "Death Knight",
+        "town": "Necropolis",
+        "attack": 1,
+        "defense": 2,
+        "power": 2,
+        "knowledge": 1,
+        "movement": 1500,
+        "specialty": "Increases the Speed of allied Vampires and Vampire Lords by 1 and their Attack and Defense skills by 20% for every 4 levels (rounded up).",
+        "skills": [
+          {
+            "name": "Necromancy",
+            "level": "Basic"
+          },
+          {
+            "name": "Artillery",
+            "level": "Basic"
+          }
+        ],
+        "spells": [
+          "Stone Skin"
+        ],
+        "starterArmy": [
+          "20-30 Skeleton",
+          "6-8 Walking Dead",
+          "4-6 Wight"
+        ],
+        "url": "https://heroes.thelazy.net/index.php/Vokial",
+        "imageFile": "images/warMachines/Hero_Vokial.png"
+      }
+    ],
   }
 }

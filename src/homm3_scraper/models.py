@@ -1,5 +1,5 @@
 """Data classes representing scraped artifacts, external dwellings, adventure map objects,
-creatures, secondary skills, spells and war machines."""
+creatures, secondary skills, spells, war machines and heroes."""
 
 from __future__ import annotations
 
@@ -386,6 +386,87 @@ class WarMachine:
             "health": self.health,
             "cost": self.cost,
             "special": self.special,
+            "url": self.url,
+            "imageFile": self.image_file,
+        }
+
+    def all_image_files(self) -> list[str]:
+        return [self.image_file] if self.image_file else []
+
+
+@dataclass
+class HeroSkill:
+    name: str
+    # "Basic", "Advanced" or "Expert".
+    level: str
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> HeroSkill:
+        return cls(name=data["name"], level=data["level"])
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "level": self.level}
+
+
+@dataclass
+class Hero:
+    name: str
+    race: str
+    # "Male" or "Female".
+    gender: str
+    hero_class: str
+    town: str
+    attack: int
+    defense: int
+    power: int
+    knowledge: int
+    # Movement points on the first day.
+    movement: int
+    specialty: str
+    skills: list[HeroSkill] = field(default_factory=list)
+    spells: list[str] = field(default_factory=list)
+    # A stack each, e.g. "12–24 Centaur".
+    starter_army: list[str] = field(default_factory=list)
+    url: str = ""
+    image_file: str = ""
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Hero:
+        return cls(
+            name=data["name"],
+            race=data.get("race", ""),
+            gender=data.get("gender", ""),
+            hero_class=data.get("class", ""),
+            town=data.get("town", ""),
+            attack=data["attack"],
+            defense=data["defense"],
+            power=data["power"],
+            knowledge=data["knowledge"],
+            movement=data["movement"],
+            specialty=data.get("specialty", ""),
+            skills=[HeroSkill.from_dict(s) for s in data.get("skills", [])],
+            spells=list(data.get("spells", [])),
+            starter_army=list(data.get("starterArmy", [])),
+            url=data.get("url", ""),
+            image_file=data.get("imageFile", ""),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "race": self.race,
+            "gender": self.gender,
+            "class": self.hero_class,
+            "town": self.town,
+            "attack": self.attack,
+            "defense": self.defense,
+            "power": self.power,
+            "knowledge": self.knowledge,
+            "movement": self.movement,
+            "specialty": self.specialty,
+            "skills": [s.to_dict() for s in self.skills],
+            "spells": self.spells,
+            "starterArmy": self.starter_army,
             "url": self.url,
             "imageFile": self.image_file,
         }

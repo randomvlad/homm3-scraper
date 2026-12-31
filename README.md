@@ -13,6 +13,7 @@ Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https:/
 | Secondary skills | [Secondary skill](https://heroes.thelazy.net/index.php/Secondary_skill) | 30 |
 | Spells | [List of spells](https://heroes.thelazy.net/index.php/List_of_spells) | 70 |
 | War machines | [War Machine](https://heroes.thelazy.net/index.php/War_Machine) | 5 |
+| Heroes | [List of heroes](https://heroes.thelazy.net/index.php/List_of_heroes) | 200 |
 
 All include Horn of the Abyss content. Item counts are as of December 2026.
 
@@ -27,7 +28,7 @@ uv run homm3-scraper artifacts                      # one dataset
 uv run homm3-scraper artifacts external-dwellings   # several
 ```
 
-Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`, `spells`, `war-machines`. `uv run python -m homm3_scraper` works the same way.
+Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`, `spells`, `war-machines`, `heroes`. `uv run python -m homm3_scraper` works the same way.
 
 Pass `--limit N` to process only the first N table rows of each dataset, which is handy for a quick test.
 
@@ -44,6 +45,7 @@ output/
 ├── secondarySkills.json
 ├── spells.json
 ├── warMachines.json
+├── heroes.json
 └── images/
     ├── artifacts/
     ├── externalDwellings/
@@ -51,7 +53,8 @@ output/
     ├── creatures/
     ├── secondarySkills/
     ├── spells/
-    └── warMachines/
+    ├── warMachines/
+    └── heroes/
 ```
 
 Each run overwrites the JSON file of each dataset it scrapes. Images that already exist are not downloaded again, so delete them to force a refresh.
@@ -69,7 +72,7 @@ Copies every `output/*.json` file, and only the images they reference, into `wor
 
 ## Data format
 
-Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects`, `creatures`, `secondarySkills`, `spells` or `warMachines`) holding `generatedOn` (UTC timestamp), `count` and `items`.
+Each file has one top-level key (`artifacts`, `externalDwellings`, `adventureMapObjects`, `creatures`, `secondarySkills`, `spells`, `warMachines` or `heroes`) holding `generatedOn` (UTC timestamp), `count` and `items`.
 
 ### Artifact
 
@@ -253,6 +256,41 @@ It reads `assets/creatures/screenshots/*.png`, named after the town, level and c
 - `imageFile`: from the URLs in `IMAGE_URLS` in [`scrape_war_machines.py`](src/homm3_scraper/scrape_war_machines.py), mostly earlier versions of the wiki's images. Relative to `output/`
 
 Where stats differ between editions, the Horn of the Abyss values are used.
+
+### Hero
+
+```json
+{
+  "name": "Gem",
+  "race": "Human",
+  "gender": "Female",
+  "class": "Druid",
+  "town": "Rampart",
+  "attack": 0,
+  "defense": 2,
+  "power": 1,
+  "knowledge": 2,
+  "movement": 1700,
+  "specialty": "Receives a 5% per level bonus to bonus Health provided by the First Aid Tent.",
+  "skills": [
+    { "name": "First Aid", "level": "Basic" },
+    { "name": "Wisdom", "level": "Basic" }
+  ],
+  "spells": ["Summon Boat or Bless (on maps with no water)"],
+  "starterArmy": ["12–24 Centaur", "1 First Aid Tent", "2–4 Wood Elf"],
+  "url": "https://heroes.thelazy.net/index.php/Gem",
+  "imageFile": "images/heroes/Hero_Gem_(HotA).png"
+}
+```
+
+- Each hero is read from the stat card on its page, and its town from the box of the town's heroes beside it
+- `movement`: movement points on the first day
+- `skills`: secondary skills, in the order the card gives them
+- `spells`: empty for heroes that start without one. Gem's is replaced, as the card gives only Summon Boat; see `SPELL_REPLACEMENTS` in [`scrape_heroes.py`](src/homm3_scraper/scrape_heroes.py)
+- `starterArmy`: one stack each, as the card gives it, without the chance of getting it when that is 100%
+- `imageFile`: the portrait, preferring the Horn of the Abyss version. Relative to `output/`
+
+Where stats differ between editions, the Horn of the Abyss values are used, and rows shown only for The Shadow of Death are skipped.
 
 ## Credits
 
