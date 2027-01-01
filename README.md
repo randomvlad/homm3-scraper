@@ -4,16 +4,18 @@
 
 Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https://heroes.thelazy.net) into JSON, along with the matching images.
 
-| Dataset | Command-line name | File | Source page | Items |
-| --- | --- | --- | --- | --- |
-| 🏺 Artifacts | `artifacts` | `artifacts.json` | [List of artifacts](https://heroes.thelazy.net/index.php/List_of_artifacts) | 156 |
-| 🛖 External dwellings | `external-dwellings` | `externalDwellings.json` | [Creature dwelling](https://heroes.thelazy.net/index.php/Creature_dwelling) | 106 |
-| 📍 Adventure map objects | `adventure-map-objects` | `adventureMapObjects.json` | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 179 |
-| 🐉 Creatures | `creatures` | `creatures.json` | [List of creatures](https://heroes.thelazy.net/index.php/List_of_creatures) | 189 |
-| 🎓 Secondary skills | `secondary-skills` | `secondarySkills.json` | [Secondary skill](https://heroes.thelazy.net/index.php/Secondary_skill) | 30 |
-| 🔮 Spells | `spells` | `spells.json` | [List of spells](https://heroes.thelazy.net/index.php/List_of_spells) | 70 |
-| 🏹 War machines | `war-machines` | `warMachines.json` | [War Machine](https://heroes.thelazy.net/index.php/War_Machine) | 5 |
-| 🦸 Heroes | `heroes` | `heroes.json` | [List of heroes](https://heroes.thelazy.net/index.php/List_of_heroes) | 200 |
+This repository fetches and prepares the data used by [alfred-homm3](https://github.com/randomvlad/alfred-homm3), an Alfred workflow.
+
+| Dataset | File | Source page | Items |
+| --- | --- | --- | --- |
+| 🏺 Artifacts | `artifacts.json` | [List of artifacts](https://heroes.thelazy.net/index.php/List_of_artifacts) | 156 |
+| 🛖 External dwellings | `externalDwellings.json` | [Creature dwelling](https://heroes.thelazy.net/index.php/Creature_dwelling) | 106 |
+| 📍 Adventure map objects | `adventureMapObjects.json` | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 179 |
+| 🐉 Creatures | `creatures.json` | [List of creatures](https://heroes.thelazy.net/index.php/List_of_creatures) | 189 |
+| 🎓 Secondary skills | `secondarySkills.json` | [Secondary skill](https://heroes.thelazy.net/index.php/Secondary_skill) | 30 |
+| 🔮 Spells | `spells.json` | [List of spells](https://heroes.thelazy.net/index.php/List_of_spells) | 70 |
+| 🏹 War machines | `warMachines.json` | [War Machine](https://heroes.thelazy.net/index.php/War_Machine) | 5 |
+| 🦸 Heroes | `heroes.json` | [List of heroes](https://heroes.thelazy.net/index.php/List_of_heroes) | 200 |
 
 All include Horn of the Abyss content. Item counts are as of December 2026.
 
@@ -28,6 +30,8 @@ uv run homm3-scraper artifacts                      # one dataset
 uv run homm3-scraper artifacts external-dwellings   # several
 uv run homm3-scraper creatures --limit 5            # only the first 5 table rows, for a quick test
 ```
+
+Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`, `spells`, `war-machines`, `heroes`.
 
 `uv run python -m homm3_scraper` works the same way. If a dataset fails, the others still run, and the command exits with status 1.
 
@@ -48,7 +52,7 @@ uv run scripts/deploy_to_alfred.py --dry-run   # show what would change
 uv run scripts/deploy_to_alfred.py
 ```
 
-Copies every `output/*.json` file, and only the images they reference, into `workflow/data/` of the alfred-homm3 repository. That repository is found at `--alfred-dir`, else at `$ALFRED_HOMM3_DIR`, else next to this one. Only new or changed files are copied. Images that are in the workflow's image folders but no longer referenced (such as WebP images replaced by GIFs) are removed. If a referenced image is missing from `output/`, nothing is copied. Afterwards, run `python3 scripts/build_data.py` in alfred-homm3.
+Copies every `output/*.json` file, and only the images they reference, into `workflow/data/` of the [alfred-homm3](https://github.com/randomvlad/alfred-homm3) repository. That repository is found at `--alfred-dir`, else at `$ALFRED_HOMM3_DIR`, else next to this one. Only new or changed files are copied. Images that are in the workflow's image folders but no longer referenced (such as WebP images replaced by GIFs) are removed. If a referenced image is missing from `output/`, nothing is copied. Afterwards, run `python3 scripts/build_data.py` in alfred-homm3.
 
 ## Credits
 
