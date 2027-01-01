@@ -151,6 +151,7 @@ Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAM
   "health": 250,
   "speed": 16,
   "growth": 1,
+  "growthMax": 2,
   "cost": "4000 gold, 2 crystal",
   "special": "Dragon, Flying, Breath attack, 1-4 lvl spells immunity",
   "url": "https://heroes.thelazy.net/index.php/Gold_Dragon",
@@ -161,6 +162,7 @@ Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAM
 
 - `town`: `Neutral` for creatures that belong to no town
 - `level`: `+` marks an upgrade, `++` a second upgrade
+- `growth`, `growthMax`: base and maximum weekly growth. The maximum is the "Max Gr" column of [Comparison of All Creatures](https://heroes.thelazy.net/index.php/Comparison_of_All_Creatures), or `null` if the creature is not listed there
 - `cost`: cost per unit
 - `imageFile`: the adventure map image from [Category:Adventure Map Creature webp](https://heroes.thelazy.net/index.php?title=Category:Adventure_Map_Creature_webp), preferring the Horn of the Abyss version. Creatures without one (those of Bulwark) get the image made from a map editor screenshot in `assets/creatures/` (see below), or else their portrait from [Category:Creature portraits](https://heroes.thelazy.net/index.php?title=Category:Creature_portraits). Relative to `output/`
 - `imageFile` of an animated creature is a GIF converted from the wiki's WebP, the same way as for external dwellings (see above). The images made from map editor screenshots are still, and stay WebP.

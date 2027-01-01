@@ -158,6 +158,8 @@ class Creature:
     speed: int
     growth: int
     cost: str
+    # Weekly growth with all growth buildings of the town. None if the wiki lists none.
+    growth_max: int | None = None
     special: str = ""
     url: str = ""
     image_file: str = ""
@@ -177,6 +179,7 @@ class Creature:
             speed=data["speed"],
             growth=data["growth"],
             cost=data.get("cost", ""),
+            growth_max=data.get("growthMax"),
             special=data.get("special", ""),
             url=data.get("url", ""),
             image_file=data.get("imageFile", ""),
@@ -195,6 +198,7 @@ class Creature:
             "health": self.health,
             "speed": self.speed,
             "growth": self.growth,
+            "growthMax": self.growth_max,
             "cost": self.cost,
             "special": self.special,
             "url": self.url,

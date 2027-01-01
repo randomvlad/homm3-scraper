@@ -27,6 +27,8 @@ from homm3_scraper.wiki import (
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_creatures"
+# Lists the maximum growth of the creatures, which PAGE_URL does not have.
+COMPARISON_URL = f"{BASE_URL}/index.php/Comparison_of_All_Creatures"
 # List the adventure map images and the portraits of the creatures, over several pages.
 ADVENTURE_MAP_CATEGORY_URL = f"{BASE_URL}/index.php?title=Category:Adventure_Map_Creature_webp"
 PORTRAIT_CATEGORY_URL = f"{BASE_URL}/index.php?title=Category:Creature_portraits"
@@ -40,6 +42,8 @@ IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
 STAT_COLUMNS = ("Att", "Def", "Dmg-", "Dmg+", "HP", "Spd", "Grw")
 # The column after "Cost" has no header: it holds the cost in resources other than gold.
 COLUMNS = ("Name", "Town", "Lvl", *STAT_COLUMNS, "Cost", "Special")
+# The header is "Max<br>Gr" on COMPARISON_URL.
+GROWTH_MAX_COLUMN = "MaxGr"
 
 # Names of a creature's images, in order of preference. Most creatures have a Horn of the
 # Abyss version of their adventure map image on the wiki, and a few a version for their
@@ -115,6 +119,16 @@ def parse_cost(*tds) -> str:
     return ", ".join(costs)
 
 
+def find_name_link(td):
+    """Return the link to the creature's page in its name cell, or None if there is none."""
+    # The first link wraps the portrait (no text); the text link comes after it.
+    return next((a for a in td.find_all("a", href=True) if a.get_text(strip=True)), None)
+
+
+def creature_url(link) -> str:
+    return urllib.parse.urljoin(BASE_URL, link["href"])
+
+
 def parse_row(tr, columns) -> Creature:
     # Stats that differ between editions are listed for both; keep Horn of the Abyss.
     for tag in tr.select(f".{SOD_ONLY}"):
@@ -123,8 +137,7 @@ def parse_row(tr, columns) -> Creature:
     tds = tr.find_all("td", recursive=False)
     cells = {column: tds[columns[column]] for column in COLUMNS}
 
-    # The first link wraps the portrait (no text); the text link comes after it.
-    link = next(a for a in cells["Name"].find_all("a", href=True) if a.get_text(strip=True))
+    link = find_name_link(cells["Name"])
     # The town is only shown as an image, with its name in the title of a <span>.
     town = cells["Town"].select_one("span[title]")["title"]
     attack, defense, damage_min, damage_max, health, speed, growth = (
@@ -145,8 +158,37 @@ def parse_row(tr, columns) -> Creature:
         growth=growth,
         cost=parse_cost(cells["Cost"], tds[columns["Cost"] + 1]),
         special=cell_text(cells["Special"]),
-        url=urllib.parse.urljoin(BASE_URL, link["href"]),
+        url=creature_url(link),
     )
+
+
+def fetch_growth_max(session) -> dict[str, int]:
+    """Return the maximum weekly growth of each creature, by the URL of its page. Names are
+    no key, as they can differ from those on PAGE_URL, e.g. "Snow Elf (HotA)"."""
+    table, columns = find_table(
+        fetch_soup(session, COMPARISON_URL),
+        ("Name", GROWTH_MAX_COLUMN),
+        COMPARISON_URL,
+        selector="table.sortable",
+    )
+    growth_max: dict[str, int] = {}
+    for tr in table.find_all("tr"):
+        if SOD_ONLY in tr.get("class", []):
+            continue
+        for tag in tr.select(f".{SOD_ONLY}"):
+            tag.extract()
+        tds = tr.find_all("td", recursive=False)
+        link = find_name_link(tds[columns["Name"]]) if tds else None
+        # Rows without a link are headers, or averages such as "Average Lvl 1".
+        if not link:
+            continue
+        try:
+            growth_max[creature_url(link)] = parse_int(tds[columns[GROWTH_MAX_COLUMN]])
+        except PARSE_ERRORS as exc:
+            name = link.get_text(strip=True)
+            logger.warning("Could not parse the maximum growth of %s: %s", name, exc)
+    logger.info("Found the maximum growth of %d creatures at %s", len(growth_max), COMPARISON_URL)
+    return growth_max
 
 
 def image_url(filename: str) -> str:
@@ -262,6 +304,7 @@ def scrape(session, limit=None) -> list[Creature]:
     )
     # Rows without cells are headers.
     rows = [tr for tr in table.find_all("tr") if tr.find("td", recursive=False)][:limit]
+    growth_max = fetch_growth_max(session)
     adventure_map_images = fetch_image_names(session, ADVENTURE_MAP_CATEGORY_URL)
     portraits = fetch_image_names(session, PORTRAIT_CATEGORY_URL)
 
@@ -281,9 +324,13 @@ def scrape(session, limit=None) -> list[Creature]:
             continue
         try:
             creature = parse_row(tr, columns)
-        except (*PARSE_ERRORS, StopIteration) as exc:
+        except PARSE_ERRORS as exc:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
+
+        creature.growth_max = growth_max.get(creature.url)
+        if creature.growth_max is None:
+            logger.warning("No maximum growth found for %s", creature.name)
 
         creatures.append(creature)
         logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, creature.name)
