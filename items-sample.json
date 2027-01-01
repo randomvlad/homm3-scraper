@@ -1,6 +1,6 @@
 {
   "artifacts": {
-    "generatedOn": "2026-12-12T01:47:09+00:00",
+    "generatedOn": "2026-12-30T21:07:39+00:00",
     "count": 2,
     "items": [
       {
@@ -36,13 +36,13 @@
     ]
   },
   "externalDwellings": {
-    "generatedOn": "2026-12-12T01:47:09+00:00",
-    "count": 2,
+    "generatedOn": "2026-12-30T21:07:41+00:00",
+    "count": 3,
     "items": [
       {
         "name": "Guardhouse",
-        "town": "Castle",
         "guardedBy": "",
+        "town": "Castle",
         "units": [
           {
             "name": "Pikeman",
@@ -57,8 +57,8 @@
       },
       {
         "name": "Dragon Cliffs",
-        "town": "Rampart",
         "guardedBy": "3x Green Dragon",
+        "town": "Rampart",
         "units": [
           {
             "name": "Green Dragon",
@@ -102,13 +102,13 @@
           }
         ],
         "url": "https://heroes.thelazy.net/index.php/Golem_Factory",
-        "imageFile": "images/externalDwellings/Golem_Factory-dwelling.webp",
+        "imageFile": "images/externalDwellings/Golem_Factory-dwelling.gif",
         "visitingSchemeImageFile": "images/externalDwellings/Golem_Factory-dwelling_(vs).png"
       }
     ]
   },
   "adventureMapObjects": {
-    "generatedOn": "2026-12-17T01:47:09+00:00",
+    "generatedOn": "2026-12-30T21:07:44+00:00",
     "count": 9,
     "items": [
       {
@@ -132,7 +132,7 @@
           "images/adventureMapObjects/Black_Market.webp"
         ],
         "visitingSchemeImageFiles": [
-          "images/adventureMapObjects/Black_Market_%28vs%29.png"
+          "images/adventureMapObjects/Black_Market_(vs).png"
         ]
       },
       {
@@ -144,7 +144,7 @@
           "images/adventureMapObjects/Cyclops_Stockpile.webp"
         ],
         "visitingSchemeImageFiles": [
-          "images/adventureMapObjects/Cyclops_Stockpile_%28vs%29.png"
+          "images/adventureMapObjects/Cyclops_Stockpile_(vs).png"
         ]
       },
       {
@@ -153,11 +153,9 @@
         "description": "A hero may gain either +1 to spell power or +1 to knowledge for a cost of 1000 Gold.",
         "url": "https://heroes.thelazy.net/index.php/School_of_Magic",
         "imageFiles": [
-          "images/adventureMapObjects/School_of_Magic.webp"
+          "images/adventureMapObjects/School_of_Magic.gif"
         ],
-        "visitingSchemeImageFiles": [
-          "images/adventureMapObjects/School_of_Magic_%28vs%29.png"
-        ]
+        "visitingSchemeImageFiles": []
       },
       {
         "name": "School of Magic",
@@ -165,10 +163,10 @@
         "description": "A hero may gain either +1 to spell power or +1 to knowledge for a cost of 1000 Gold.",
         "url": "https://heroes.thelazy.net/index.php/School_of_Magic",
         "imageFiles": [
-          "images/adventureMapObjects/School%20of%20Magic%20(water).webp"
+          "images/adventureMapObjects/School_of_Magic_(water).gif"
         ],
         "visitingSchemeImageFiles": [
-          "images/adventureMapObjects/School_of_Magic_%28water%29_%28vs%29.png"
+          "images/adventureMapObjects/School_of_Magic_(water)_(vs).png"
         ]
       },
       {
@@ -199,7 +197,7 @@
         "description": "Reveal all the water tiles for a cost of 10,000 Gold.",
         "url": "https://heroes.thelazy.net/index.php/Cartographer",
         "imageFiles": [
-          "images/adventureMapObjects/Cartographer_(water).webp"
+          "images/adventureMapObjects/Cartographer_(water).gif"
         ],
         "visitingSchemeImageFiles": [
           "images/adventureMapObjects/Cartographer_(water)_(HotA)_(vs).png"
@@ -220,7 +218,7 @@
     ]
   },
   "creatures": {
-    "generatedOn": "2026-12-18T01:47:09+00:00",
+    "generatedOn": "2027-01-01T01:13:05+00:00",
     "count": 3,
     "items": [
       {
@@ -238,7 +236,7 @@
         "cost": "60 gold",
         "special": "Immune to Jousting",
         "url": "https://heroes.thelazy.net/index.php/Pikeman",
-        "imageFile": "images/creatures/Pikeman_%28HotA%29_%28adventure_map%29.webp",
+        "imageFile": "images/creatures/Pikeman_(HotA)_(adventure_map).gif",
         "portraitImageFile": "images/creatures/Pikeman_(portrait).png"
       },
       {
@@ -256,7 +254,7 @@
         "cost": "75 gold",
         "special": "Immune to Jousting",
         "url": "https://heroes.thelazy.net/index.php/Halberdier",
-        "imageFile": "images/creatures/Halberdier_%28HotA%29_%28adventure_map%29.webp",
+        "imageFile": "images/creatures/Halberdier_(HotA)_(adventure_map).gif",
         "portraitImageFile": "images/creatures/Halberdier_(portrait).png"
       },
       {
@@ -274,13 +272,13 @@
         "cost": "4000 gold, 2 crystal",
         "special": "Dragon, Flying, Breath attack, 1-4 lvl spells immunity",
         "url": "https://heroes.thelazy.net/index.php/Gold_Dragon",
-        "imageFile": "images/creatures/Gold_Dragon_%28HotA%29_%28adventure_map%29.webp",
+        "imageFile": "images/creatures/Gold_Dragon_(HotA)_(adventure_map).gif",
         "portraitImageFile": "images/creatures/Gold_Dragon_(portrait).png"
       }
     ]
   },
   "secondarySkills": {
-    "generatedOn": "2026-12-19T00:00:18+00:00",
+    "generatedOn": "2026-12-30T21:07:58+00:00",
     "count": 2,
     "items": [
       {
@@ -328,7 +326,7 @@
     ]
   },
   "spells": {
-    "generatedOn": "2026-12-19T00:00:18+00:00",
+    "generatedOn": "2026-12-30T21:09:00+00:00",
     "count": 5,
     "items": [
       {
@@ -454,7 +452,7 @@
     ]
   },
   "warMachines": {
-    "generatedOn": "2026-12-30T01:47:09+00:00",
+    "generatedOn": "2026-12-30T21:11:19+00:00",
     "count": 5,
     "items": [
       {
@@ -520,7 +518,7 @@
     ]
   },
   "heroes": {
-    "generatedOn": "2026-12-30T01:47:09+00:00",
+    "generatedOn": "2026-12-31T03:22:58+00:00",
     "count": 3,
     "items": [
       {
@@ -552,7 +550,7 @@
           "6–8 Mountain Ram"
         ],
         "url": "https://heroes.thelazy.net/index.php/Eikthurn",
-        "imageFile": "images/warMachines/Hero_Eikthurn.png"
+        "imageFile": "images/heroes/Hero_Eikthurn.png"
       },
       {
         "name": "Gem",
@@ -585,7 +583,7 @@
           "2–4 Wood Elf"
         ],
         "url": "https://heroes.thelazy.net/index.php/Gem",
-        "imageFile": "images/warMachines/Hero_Gem_(HotA).png"
+        "imageFile": "images/heroes/Hero_Gem_(HotA).png"
       },
       {
         "name": "Vokial",
@@ -613,12 +611,12 @@
           "Stone Skin"
         ],
         "starterArmy": [
-          "20-30 Skeleton",
-          "6-8 Walking Dead",
-          "4-6 Wight"
+          "20–30 Skeleton",
+          "6–8 Walking Dead",
+          "4–6 Wight"
         ],
         "url": "https://heroes.thelazy.net/index.php/Vokial",
-        "imageFile": "images/warMachines/Hero_Vokial.png"
+        "imageFile": "images/heroes/Hero_Vokial.png"
       }
     ]
   }
