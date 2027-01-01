@@ -5,6 +5,7 @@ import logging
 import re
 import sys
 import time
+import urllib.parse
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -83,6 +84,11 @@ def fetch_soup(session, url) -> BeautifulSoup:
     resp = session.get(url, headers={"User-Agent": USER_AGENT}, timeout=30)
     resp.raise_for_status()
     return BeautifulSoup(resp.text, "html.parser")
+
+
+def icon_name(img) -> str:
+    """Return the file name of an <img>, e.g. "Hero_Gem_(HotA).png"."""
+    return urllib.parse.unquote(Path(img["src"]).name)
 
 
 def find_table(soup, columns, page_url, selector="table.wikitable"):

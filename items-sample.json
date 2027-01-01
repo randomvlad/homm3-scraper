@@ -237,7 +237,8 @@
         "cost": "60 gold",
         "special": "Immune to Jousting",
         "url": "https://heroes.thelazy.net/index.php/Pikeman",
-        "imageFile": "images/creatures/Pikeman_%28HotA%29_%28adventure_map%29.webp"
+        "imageFile": "images/creatures/Pikeman_%28HotA%29_%28adventure_map%29.webp",
+        "portraitImageFile": "images/creatures/Pikeman_(portrait).png"
       },
       {
         "name": "Halberdier",
@@ -253,7 +254,8 @@
         "cost": "75 gold",
         "special": "Immune to Jousting",
         "url": "https://heroes.thelazy.net/index.php/Halberdier",
-        "imageFile": "images/creatures/Halberdier_%28HotA%29_%28adventure_map%29.webp"
+        "imageFile": "images/creatures/Halberdier_%28HotA%29_%28adventure_map%29.webp",
+        "portraitImageFile": "images/creatures/Halberdier_(portrait).png"
       },
       {
         "name": "Gold Dragon",
@@ -269,7 +271,8 @@
         "cost": "4000 gold, 2 crystal",
         "special": "Dragon, Flying, Breath attack, 1-4 lvl spells immunity",
         "url": "https://heroes.thelazy.net/index.php/Gold_Dragon",
-        "imageFile": "images/creatures/Gold_Dragon_%28HotA%29_%28adventure_map%29.webp"
+        "imageFile": "images/creatures/Gold_Dragon_%28HotA%29_%28adventure_map%29.webp",
+        "portraitImageFile": "images/creatures/Gold_Dragon_(portrait).png"
       }
     ]
   },
@@ -614,6 +617,6 @@
         "url": "https://heroes.thelazy.net/index.php/Vokial",
         "imageFile": "images/warMachines/Hero_Vokial.png"
       }
-    ],
+    ]
   }
 }

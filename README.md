@@ -154,7 +154,8 @@ Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAM
   "cost": "4000 gold, 2 crystal",
   "special": "Dragon, Flying, Breath attack, 1-4 lvl spells immunity",
   "url": "https://heroes.thelazy.net/index.php/Gold_Dragon",
-  "imageFile": "images/creatures/Gold_Dragon_(HotA)_(adventure_map).gif"
+  "imageFile": "images/creatures/Gold_Dragon_(HotA)_(adventure_map).gif",
+  "portraitImageFile": "images/creatures/Gold_Dragon_(portrait).png"
 }
 ```
 
@@ -163,6 +164,7 @@ Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAM
 - `cost`: cost per unit
 - `imageFile`: the adventure map image from [Category:Adventure Map Creature webp](https://heroes.thelazy.net/index.php?title=Category:Adventure_Map_Creature_webp), preferring the Horn of the Abyss version. Creatures without one (those of Bulwark) get the image made from a map editor screenshot in `assets/creatures/` (see below), or else their portrait from [Category:Creature portraits](https://heroes.thelazy.net/index.php?title=Category:Creature_portraits). Relative to `output/`
 - `imageFile` of an animated creature is a GIF converted from the wiki's WebP, the same way as for external dwellings (see above). The images made from map editor screenshots are still, and stay WebP.
+- `portraitImageFile`: the 100 x 130 portrait from the creature's page, preferring the Horn of the Abyss version, merged with the background of its town that the wiki shows behind it. Empty if the page has none. Relative to `output/`. The two images it is made from are kept in `output/images/creatures/portrait-sources/`, and it is made again on every run
 
 Where stats differ between editions, the Horn of the Abyss values are used, and rows shown only for The Shadow of Death are skipped.
 

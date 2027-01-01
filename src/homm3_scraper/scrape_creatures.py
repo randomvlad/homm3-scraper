@@ -1,14 +1,17 @@
 """Scrape the HoMM3 creature list from heroes.thelazy.net into output/creatures.json, and
-download each creature's adventure map image into output/images/creatures. Animated
-images are converted to GIF."""
+download each creature's adventure map image and portrait into output/images/creatures.
+Animated images are converted to GIF, and portraits are merged with their background."""
 
 import hashlib
 import logging
 import re
 import shutil
+import time
 import urllib.parse
 
-from homm3_scraper.images import webp_to_gif
+import requests
+
+from homm3_scraper.images import merge_images, webp_to_gif
 from homm3_scraper.models import Creature
 from homm3_scraper.wiki import (
     ASSETS_DIR,
@@ -20,6 +23,7 @@ from homm3_scraper.wiki import (
     download_image,
     fetch_soup,
     find_table,
+    icon_name,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_creatures"
@@ -53,6 +57,21 @@ PORTRAIT_IMAGES = (
     "{name} ({town}) portrait.png",
     "{name} portrait.png",
 )
+
+# A creature's page shows its stats on a card drawn over an image named "Creature-box.png".
+# It can hold several cards, as upgrades share a page. The card's first text is the name of
+# the creature. Its portrait, e.g. "Creature_Pikeman_(HotA).png", has a transparent
+# background and is shown over e.g. "CreatureBackground_Castle_(HotA).png".
+CARD_BACKGROUND = "Creature-box"
+PORTRAIT_ICON = re.compile(r"Creature_")
+PORTRAIT_BACKGROUND_ICON = re.compile(r"CreatureBackground_")
+# The images that portraits are made from. Only the merged portraits are in the JSON.
+PORTRAIT_SOURCE_DIR = IMAGE_DIR / "portrait-sources"
+PORTRAIT_IMAGE = "{name}_(portrait).png"
+
+# Seconds to wait before fetching each creature's page, so the wiki does not rate limit the
+# scraper (HTTP 429 Too Many Requests).
+PAGE_DELAY = 1.0
 
 # Prefix of the log line for each table row, e.g. "🐉 [CREATURE: PROCESSED #1]".
 LOG_TAG = "CREATURE"
@@ -190,6 +209,53 @@ def save_image(session, creature: Creature, adventure_map_images, portraits) -> 
     return None
 
 
+def find_card(soup, creature: Creature):
+    """Return the creature's card on its page."""
+    for img in soup.select("#mw-content-text img[src]"):
+        if not icon_name(img).startswith(CARD_BACKGROUND):
+            continue
+        card = img.find_parent("div", style=re.compile(r"position:\s*relative"))
+        if card and next(card.stripped_strings, None) == creature.name:
+            return card
+    raise ValueError("no card")
+
+
+def find_card_image(card, pattern: re.Pattern):
+    """Return the first image on the card whose file name matches pattern."""
+    for img in card.find_all("img", src=True):
+        if pattern.match(icon_name(img)):
+            return img
+    raise ValueError(f"no image named {pattern.pattern}")
+
+
+def save_portrait(session, creature: Creature) -> str | None:
+    """Download the portrait on the creature's page and its background, and merge them into
+    IMAGE_DIR. Return the file name, or None if that failed (logged)."""
+    time.sleep(PAGE_DELAY)
+    try:
+        soup = fetch_soup(session, creature.url)
+        # Images are given for both editions; keep Horn of the Abyss.
+        for tag in soup.select(f"#mw-content-text .{SOD_ONLY}"):
+            tag.extract()
+        card = find_card(soup, creature)
+        images = [
+            find_card_image(card, pattern) for pattern in (PORTRAIT_BACKGROUND_ICON, PORTRAIT_ICON)
+        ]
+    except (requests.RequestException, *PARSE_ERRORS) as exc:
+        logger.warning("No portrait for %s, from %s: %s", creature.name, creature.url, exc)
+        return None
+
+    sources = []
+    for img in images:
+        source = PORTRAIT_SOURCE_DIR / icon_name(img)
+        download_image(session, urllib.parse.urljoin(BASE_URL, img["src"]), source)
+        sources.append(source)
+
+    image_name = PORTRAIT_IMAGE.format(name=creature.name.replace(" ", "_"))
+    # Merged on every run, so that it follows changes to the sources.
+    return image_name if merge_images(*sources, IMAGE_DIR / image_name) else None
+
+
 def scrape(session, limit=None) -> list[Creature]:
     table, columns = find_table(
         fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL, selector="table.sortable"
@@ -198,6 +264,8 @@ def scrape(session, limit=None) -> list[Creature]:
     rows = [tr for tr in table.find_all("tr") if tr.find("td", recursive=False)][:limit]
     adventure_map_images = fetch_image_names(session, ADVENTURE_MAP_CATEGORY_URL)
     portraits = fetch_image_names(session, PORTRAIT_CATEGORY_URL)
+
+    PORTRAIT_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
 
     creatures: list[Creature] = []
     for number, tr in enumerate(rows, start=1):
@@ -223,6 +291,9 @@ def scrape(session, limit=None) -> list[Creature]:
         if image_name:
             gif = webp_to_gif(IMAGE_DIR / image_name)
             creature.image_file = f"{IMAGE_PATH}/{gif.name if gif else image_name}"
+        portrait_name = save_portrait(session, creature)
+        if portrait_name:
+            creature.portrait_image_file = f"{IMAGE_PATH}/{portrait_name}"
     return creatures
 
 

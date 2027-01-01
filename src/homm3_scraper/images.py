@@ -1,6 +1,6 @@
-"""Prepare downloaded images for the Alfred workflow: set PNG resolution to 72 DPI, and
-convert animated WebP images to GIF, which the workflow shows animated (it shows WebP as a
-still image)."""
+"""Prepare downloaded images for the Alfred workflow: set PNG resolution to 72 DPI, convert
+animated WebP images to GIF, which the workflow shows animated (it shows WebP as a still
+image), and merge an image with its background."""
 
 import itertools
 import logging
@@ -77,6 +77,32 @@ def set_dpi(path: Path):
     )
     if rewritten != data:
         path.write_bytes(rewritten)
+
+
+def merge_images(background: Path, foreground: Path, dest: Path) -> bool:
+    """Write the foreground drawn over the background to dest, as a PNG of the background's
+    size. Return False if either is missing or cannot be read (logged).
+
+    The foreground is centered and aligned to the bottom, as on the wiki's creature cards:
+    a few portraits are taller than their background, and lose what sticks out at the top.
+    """
+    try:
+        with Image.open(background) as image:
+            merged = image.convert("RGBA")
+        with Image.open(foreground) as image:
+            layer = Image.new("RGBA", merged.size)
+            # Unlike alpha_composite(), paste() takes an offset outside of the image.
+            layer.paste(
+                image.convert("RGBA"),
+                ((merged.width - image.width) // 2, merged.height - image.height),
+            )
+    except (OSError, UnidentifiedImageError) as exc:
+        logger.warning("Could not merge %s with %s: %s", foreground, background, exc)
+        return False
+    merged.alpha_composite(layer)
+    merged.save(dest, optimize=True)
+    set_dpi(dest)
+    return True
 
 
 def flatten(frame: Image.Image, background: RGB) -> tuple[Image.Image, Image.Image]:

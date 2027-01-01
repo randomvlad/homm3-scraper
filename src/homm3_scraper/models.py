@@ -161,6 +161,7 @@ class Creature:
     special: str = ""
     url: str = ""
     image_file: str = ""
+    portrait_image_file: str = ""
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Creature:
@@ -179,6 +180,7 @@ class Creature:
             special=data.get("special", ""),
             url=data.get("url", ""),
             image_file=data.get("imageFile", ""),
+            portrait_image_file=data.get("portraitImageFile", ""),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -197,10 +199,11 @@ class Creature:
             "special": self.special,
             "url": self.url,
             "imageFile": self.image_file,
+            "portraitImageFile": self.portrait_image_file,
         }
 
     def all_image_files(self) -> list[str]:
-        return [self.image_file] if self.image_file else []
+        return [image for image in (self.image_file, self.portrait_image_file) if image]
 
 
 @dataclass

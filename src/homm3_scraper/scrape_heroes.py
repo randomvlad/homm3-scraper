@@ -16,6 +16,7 @@ from homm3_scraper.wiki import (
     cell_text,
     download_image,
     fetch_soup,
+    icon_name,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_heroes"
@@ -70,11 +71,6 @@ LOG_EMOJI = "🦸"
 SOD_ONLY = "onlysod"
 
 logger = logging.getLogger(__name__)
-
-
-def icon_name(img) -> str:
-    """Return the file name of an image, e.g. "Hero_Gem_(HotA).png"."""
-    return urllib.parse.unquote(Path(img["src"]).name)
 
 
 def find_box(soup, background: str, page_url):
