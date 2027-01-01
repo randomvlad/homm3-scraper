@@ -1,8 +1,10 @@
 [project]
 name = "homm3-scraper"
 version = "0.1.0"
-description = "Add your description here"
+description = "Scrapes Heroes of Might and Magic III game data from the Heroes 3 wiki into JSON, along with the matching images"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "Vlad Poskatcheev", email = "randomvlad@gmail.com" }
 ]
