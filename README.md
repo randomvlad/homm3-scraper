@@ -8,14 +8,14 @@ This repository fetches and prepares the data for [alfred-homm3](https://github.
 
 | Dataset | File | Source page | Items |
 | --- | --- | --- | --- |
-| 🏺 Artifacts | `artifacts.json` | [List of artifacts](https://heroes.thelazy.net/index.php/List_of_artifacts) | 156 |
-| 🛖 External dwellings | `externalDwellings.json` | [Creature dwelling](https://heroes.thelazy.net/index.php/Creature_dwelling) | 106 |
-| 📍 Adventure map objects | `adventureMapObjects.json` | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 179 |
-| 🐉 Creatures | `creatures.json` | [List of creatures](https://heroes.thelazy.net/index.php/List_of_creatures) | 189 |
-| 🎓 Secondary skills | `secondarySkills.json` | [Secondary skill](https://heroes.thelazy.net/index.php/Secondary_skill) | 30 |
-| 🔮 Spells | `spells.json` | [List of spells](https://heroes.thelazy.net/index.php/List_of_spells) | 70 |
-| 🏹 War machines | `warMachines.json` | [War Machine](https://heroes.thelazy.net/index.php/War_Machine) | 5 |
-| 🦸 Heroes | `heroes.json` | [List of heroes](https://heroes.thelazy.net/index.php/List_of_heroes) | 200 |
+| 🏺 Artifacts | [artifacts.json](https://github.com/randomvlad/alfred-homm3/blob/main/workflow/data/artifacts.json) | [List of artifacts](https://heroes.thelazy.net/index.php/List_of_artifacts) | 156 |
+| 🛖 External dwellings | [externalDwellings.json](https://github.com/randomvlad/alfred-homm3/blob/main/workflow/data/externalDwellings.json) | [Creature dwelling](https://heroes.thelazy.net/index.php/Creature_dwelling) | 106 |
+| 📍 Adventure map objects | [adventureMapObjects.json](https://github.com/randomvlad/alfred-homm3/blob/main/workflow/data/adventureMapObjects.json) | [List of adventure map objects](https://heroes.thelazy.net/index.php/List_of_adventure_map_objects) | 179 |
+| 🐉 Creatures | [creatures.json](https://github.com/randomvlad/alfred-homm3/blob/main/workflow/data/creatures.json) | [List of creatures](https://heroes.thelazy.net/index.php/List_of_creatures) | 189 |
+| 🎓 Secondary skills | [secondarySkills.json](https://github.com/randomvlad/alfred-homm3/blob/main/workflow/data/secondarySkills.json) | [Secondary skill](https://heroes.thelazy.net/index.php/Secondary_skill) | 30 |
+| 🔮 Spells | [spells.json](https://github.com/randomvlad/alfred-homm3/blob/main/workflow/data/spells.json) | [List of spells](https://heroes.thelazy.net/index.php/List_of_spells) | 70 |
+| 🏹 War machines | [warMachines.json](https://github.com/randomvlad/alfred-homm3/blob/main/workflow/data/warMachines.json) | [War Machine](https://heroes.thelazy.net/index.php/War_Machine) | 5 |
+| 🦸 Heroes | [heroes.json](https://github.com/randomvlad/alfred-homm3/blob/main/workflow/data/heroes.json) | [List of heroes](https://heroes.thelazy.net/index.php/List_of_heroes) | 200 |
 
 All include Horn of the Abyss content. Item counts are as of Jan 2027.
 
