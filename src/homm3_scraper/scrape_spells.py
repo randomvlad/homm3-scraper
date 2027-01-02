@@ -2,9 +2,7 @@
 the image of each spell into output/images/spells."""
 
 import logging
-import time
 import urllib.parse
-from pathlib import Path
 
 from homm3_scraper.models import Spell, SpellEffect
 from homm3_scraper.wiki import (
@@ -14,14 +12,18 @@ from homm3_scraper.wiki import (
     Dataset,
     cell_text,
     download_image,
+    fetch_item_page,
     fetch_soup,
     find_header_table,
+    find_text_link,
+    image_filename,
+    is_sod_only,
+    remove_sod_content,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_spells"
-IMAGE_DIR = OUTPUT_DIR / "images" / "spells"
-# Image paths in the JSON are relative to the output directory.
-IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
+# Folder of the images, relative to the output directory as in the JSON.
+IMAGE_PATH = "images/spells"
 
 # Spell type of the table under each section of the list page, by the section's id.
 SECTIONS = {
@@ -44,17 +46,6 @@ COST = "Cost"
 DURATION = "Duration"
 # Effect levels, each the header of a row of the spell's table, e.g. "Basic Effect".
 EFFECT_LEVELS = ("Basic", "Advanced", "Expert")
-# Seconds to wait before fetching each spell's page, so the wiki does not rate limit the
-# scraper (HTTP 429 Too Many Requests).
-PAGE_DELAY = 1.0
-
-# Prefix of the log line for each table row, e.g. "🔮 [SPELL: PROCESSED #1]".
-LOG_TAG = "SPELL"
-LOG_EMOJI = "🔮"
-
-# Class of the content shown only for The Shadow of Death edition, which the wiki gives
-# beside the Horn of the Abyss content: whole rows and text.
-SOD_ONLY = "onlysod"
 
 logger = logging.getLogger(__name__)
 
@@ -83,8 +74,7 @@ def parse_spell_page(soup, name: str, page_url) -> tuple[dict[str, str], list[Sp
     "Level"), its effects, and the URL of its image."""
     table = find_header_table(soup, name, page_url)
     # Content that differs between editions is given for both; keep Horn of the Abyss.
-    for tag in table.select(f".{SOD_ONLY}"):
-        tag.extract()
+    remove_sod_content(table)
 
     image_url = urllib.parse.urljoin(BASE_URL, table.find("img", src=True)["src"])
 
@@ -137,26 +127,24 @@ def scrape(session, limit=None) -> list[Spell]:
     spells: list[Spell] = []
     for number, (spell_type, tr) in enumerate(rows, start=1):
         name_td, school_td = tr.find_all("td", recursive=False)[:2]
-        # The text link comes after the spell's icon.
-        link = next((a for a in name_td.find_all("a", href=True) if a.get_text(strip=True)), None)
+        link = find_text_link(name_td)
         if link is None:
             logger.warning("Skipped row #%s, it has no link", number)
             continue
         name = link.get_text(strip=True)
-        if SOD_ONLY in tr.get("class", []):
-            logger.info("%s [%s: IGNORED #%s] %s (SoD)", LOG_EMOJI, LOG_TAG, number, name)
+        if is_sod_only(tr):
+            DATASET.log_row("IGNORED", number, f"{name} (SoD)")
             continue
 
         url = urllib.parse.urljoin(BASE_URL, link["href"])
-        time.sleep(PAGE_DELAY)
         try:
             school = parse_school(school_td)
-            stats, effects, image_url = parse_spell_page(fetch_soup(session, url), name, url)
+            stats, effects, image_url = parse_spell_page(fetch_item_page(session, url), name, url)
         except PARSE_ERRORS as exc:
             logger.warning("Skipped row #%s (%s), could not parse %s: %s", number, name, url, exc)
             continue
 
-        image_file = f"{IMAGE_PATH}/{Path(urllib.parse.unquote(image_url)).name}"
+        image_file = f"{IMAGE_PATH}/{image_filename(image_url)}"
         spells.append(
             Spell(
                 name=name,
@@ -170,7 +158,7 @@ def scrape(session, limit=None) -> list[Spell]:
                 image_file=image_file,
             )
         )
-        logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, name)
+        DATASET.log_row("PROCESSED", number, name)
         download_image(session, image_url, OUTPUT_DIR / image_file)
     return spells
 
@@ -179,7 +167,8 @@ DATASET = Dataset(
     name="spells",
     label="spells",
     json_key="spells",
-    image_dir=IMAGE_DIR,
-    log_emoji=LOG_EMOJI,
+    image_path=IMAGE_PATH,
+    log_emoji="🔮",
+    log_tag="SPELL",
     scrape=scrape,
 )

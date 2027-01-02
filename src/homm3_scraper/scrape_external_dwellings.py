@@ -6,7 +6,6 @@ import logging
 import re
 import urllib.parse
 from dataclasses import replace
-from pathlib import Path
 
 from homm3_scraper.images import webp_to_gif
 from homm3_scraper.models import DwellingUnit, ExternalDwelling
@@ -19,12 +18,14 @@ from homm3_scraper.wiki import (
     download_image,
     fetch_soup,
     find_table,
+    format_cost,
+    image_filename,
+    remove_sod_content,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/Creature_dwelling"
-IMAGE_DIR = OUTPUT_DIR / "images" / "externalDwellings"
-# Image paths in the JSON are relative to the output directory.
-IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
+# Folder of the images, relative to the output directory as in the JSON.
+IMAGE_PATH = "images/externalDwellings"
 
 COLUMNS = (
     "Town",
@@ -36,10 +37,6 @@ COLUMNS = (
     "Unit cost",
     "Visiting scheme",
 )
-
-# Prefix of the log line for each table row, e.g. "🛖 [EXTERNAL_DWELLING: PROCESSED #1]".
-LOG_TAG = "EXTERNAL_DWELLING"
-LOG_EMOJI = "🛖"
 
 # Incorrect table rows to ignore, as (dwelling name, town).
 IGNORED = {
@@ -73,7 +70,7 @@ CORRECTIONS = {
 logger = logging.getLogger(__name__)
 
 
-def get_cell_lines(td) -> list[str]:
+def lines_with_icons(td) -> list[str]:
     """Split a cell into its non-empty <br>-separated lines.
 
     Images (unit portraits, resource icons) are replaced by their alt text, except
@@ -104,7 +101,7 @@ def parse_town(td) -> str:
 def parse_guards(td) -> str:
     """E.g. "3x Green Dragon", or "9x Gold Golem, 6x Diamond Golem"."""
     guards = []
-    for line in get_cell_lines(td):
+    for line in lines_with_icons(td):
         # Portraits can have a disambiguated name, e.g. "Mammoth (HotA) x6".
         match = re.fullmatch(r"(.+?)(?: \([^)]*\))? x\s*(\d+)", line)
         guards.append(f"{match[2]}x {match[1]}" if match else line)
@@ -120,7 +117,7 @@ def parse_unit_names(td) -> list[str]:
 
 def parse_numbers(td) -> list[int]:
     """One number per line, e.g. "+14" -> [14]; an upgraded unit's level "3+" -> [3]."""
-    return [int(re.search(r"\d+", line)[0]) for line in get_cell_lines(td)]
+    return [int(re.search(r"\d+", line)[0]) for line in lines_with_icons(td)]
 
 
 def parse_unit_costs(td, unit_count: int) -> list[str]:
@@ -129,9 +126,10 @@ def parse_unit_costs(td, unit_count: int) -> list[str]:
     With a single unit the lines are the different resources of its cost; with
     several units there is one line per unit.
     """
-    lines = [line.lower() for line in get_cell_lines(td)]
-    # The gem icon is named in singular, whatever the amount.
-    lines = [re.sub(r"^(?!1 )(\d+) gem$", r"\1 gems", line) for line in lines]
+    lines = []
+    for line in lines_with_icons(td):
+        match = re.fullmatch(r"(\d+) (.+)", line)
+        lines.append(format_cost(match[1], match[2]) if match else line.lower())
     costs = lines if unit_count > 1 else [", ".join(lines)]
     return ["Free" if cost == "free" else cost for cost in costs]
 
@@ -146,16 +144,14 @@ def parse_image(td) -> tuple[str, str]:
     # JavaScript; the others, and all visiting schemes, are regular <img> tags.
     image = td.select_one("a.internal[href], img[src]")
     path = image.get("src") or image["href"]
-    filename = Path(urllib.parse.unquote(path)).name
-    return f"{IMAGE_PATH}/{filename}", urllib.parse.urljoin(BASE_URL, path)
+    return f"{IMAGE_PATH}/{image_filename(path)}", urllib.parse.urljoin(BASE_URL, path)
 
 
 def parse_row(tr, columns) -> tuple[ExternalDwelling, str, str]:
     """Parse a row into its dwelling, the image URL and the visiting scheme URL."""
     # Stats and images that differ between editions are listed as HotA first, then
     # SoD. Keep the first one throughout, so that stats and image match.
-    for tag in tr.select(".onlysod"):
-        tag.extract()
+    remove_sod_content(tr)
 
     tds = tr.find_all("td", recursive=False)
     town_td, dwelling_td, guards_td, unit_td, level_td, growth_td, cost_td, scheme_td = (
@@ -221,22 +217,15 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
         if (dwelling.name, dwelling.town) in IGNORED:
-            logger.info(
-                "%s [%s: IGNORED #%s] %s (%s)",
-                LOG_EMOJI,
-                LOG_TAG,
-                number,
-                dwelling.name,
-                dwelling.town,
-            )
+            DATASET.log_row("IGNORED", number, f"{dwelling.name} ({dwelling.town})")
             continue
         if dwelling.name in CORRECTIONS:
             dwelling = CORRECTIONS[dwelling.name]
             corrected[dwelling.name] = download_images(session, dwelling, image_url, scheme_url)
-            logger.info("%s [%s: CORRECTED #%s] %s", LOG_EMOJI, LOG_TAG, number, dwelling.name)
+            DATASET.log_row("CORRECTED", number, dwelling.name)
         else:
             dwellings.append(download_images(session, dwelling, image_url, scheme_url))
-            logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, dwelling.name)
+            DATASET.log_row("PROCESSED", number, dwelling.name)
 
     dwellings.extend(corrected.values())
     return dwellings
@@ -246,7 +235,8 @@ DATASET = Dataset(
     name="external-dwellings",
     label="external dwellings",
     json_key="externalDwellings",
-    image_dir=IMAGE_DIR,
-    log_emoji=LOG_EMOJI,
+    image_path=IMAGE_PATH,
+    log_emoji="🛖",
+    log_tag="EXTERNAL_DWELLING",
     scrape=scrape,
 )

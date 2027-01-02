@@ -4,7 +4,6 @@ and download each artifact's image into output/images/artifacts."""
 import logging
 import re
 import urllib.parse
-from pathlib import Path
 
 from bs4 import BeautifulSoup
 
@@ -17,22 +16,16 @@ from homm3_scraper.wiki import (
     download_image,
     fetch_soup,
     find_table,
+    find_text_link,
+    image_filename,
+    remove_sod_content,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_artifacts"
-IMAGE_DIR = OUTPUT_DIR / "images" / "artifacts"
-# Image paths in the JSON are relative to the output directory.
-IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
+# Folder of the images, relative to the output directory as in the JSON.
+IMAGE_PATH = "images/artifacts"
 
 COLUMNS = ("Artifact", "Slot", "Class", "Cost", "Effect", "Combination")
-
-# Prefix of the log line for each table row, e.g. "🏺 [ARTIFACT: PROCESSED #1]".
-LOG_TAG = "ARTIFACT"
-LOG_EMOJI = "🏺"
-
-# Class of the content shown only for The Shadow of Death edition, which the wiki gives
-# beside the Horn of the Abyss content, e.g. "15% 30% Necromancy" for HotA then SoD.
-SOD_ONLY = "onlysod"
 
 # Artifact name -> description of an effect to remove. Notes about The Shadow of Death
 # that don't apply with Horn of the Abyss as the baseline.
@@ -66,7 +59,7 @@ def split_luck_morale(text: str) -> list[str]:
     return [text]
 
 
-def get_cell_lines(td):
+def effect_lines(td):
     """Split a table cell into logical text lines, treating <p> and <br> as line breaks."""
     cell = BeautifulSoup(str(td), "html.parser").find("td")
     for br in cell.find_all("br"):
@@ -104,7 +97,7 @@ def parse_effect_cell(td) -> list[Effect]:
     """
     skills: dict[str, int] = {}
     text_effects = []
-    for line in get_cell_lines(td):
+    for line in effect_lines(td):
         for value, skill in SKILL_PATTERN.findall(line):
             key = skill.lower()
             skills[key] = skills.get(key, 0) + int(value)
@@ -130,24 +123,20 @@ def parse_combo_cell(td):
 def parse_row(tr, columns) -> tuple[Artifact, str]:
     """Parse a row into its artifact and the image URL."""
     # Values that differ between editions are given for both; keep Horn of the Abyss.
-    for tag in tr.select(f".{SOD_ONLY}"):
-        tag.extract()
+    remove_sod_content(tr)
 
     tds = tr.find_all("td", recursive=False)
     artifact_td, slot_td, class_td, cost_td, effect_td, combo_td = (
         tds[columns[column]] for column in COLUMNS
     )
 
-    links = artifact_td.find_all("a", href=True)
+    link = find_text_link(artifact_td)
     img = artifact_td.find("img", src=True)
-    if not links or img is None:
+    if link is None or img is None:
         raise ValueError("artifact has no link or image")
-    # The first <a> wraps the thumbnail image (no text); the text link comes after it.
-    link = next((a for a in links if a.get_text(strip=True)), links[-1])
 
     name = link.get_text(strip=True)
     image_path = img["src"]
-    image_filename = Path(urllib.parse.unquote(image_path)).name
 
     slot = slot_td.get_text(strip=True)
     artifact_class = class_td.get_text(strip=True)
@@ -172,7 +161,7 @@ def parse_row(tr, columns) -> tuple[Artifact, str]:
         effect=effects,
         combo=parse_combo_cell(combo_td),
         url=urllib.parse.urljoin(BASE_URL, link["href"]),
-        image_file=f"{IMAGE_PATH}/{image_filename}",
+        image_file=f"{IMAGE_PATH}/{image_filename(image_path)}",
     )
     return artifact, urllib.parse.urljoin(BASE_URL, image_path)
 
@@ -191,7 +180,7 @@ def scrape(session, limit=None) -> list[Artifact]:
             logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
             continue
         artifacts.append(artifact)
-        logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, artifact.name)
+        DATASET.log_row("PROCESSED", number, artifact.name)
         download_image(session, image_url, OUTPUT_DIR / artifact.image_file)
     return artifacts
 
@@ -200,7 +189,8 @@ DATASET = Dataset(
     name="artifacts",
     label="artifacts",
     json_key="artifacts",
-    image_dir=IMAGE_DIR,
-    log_emoji=LOG_EMOJI,
+    image_path=IMAGE_PATH,
+    log_emoji="🏺",
+    log_tag="ARTIFACT",
     scrape=scrape,
 )

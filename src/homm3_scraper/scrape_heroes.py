@@ -3,9 +3,7 @@ the portrait of each hero into output/images/heroes."""
 
 import logging
 import re
-import time
 import urllib.parse
-from pathlib import Path
 
 from homm3_scraper.models import Hero, HeroSkill
 from homm3_scraper.wiki import (
@@ -15,14 +13,19 @@ from homm3_scraper.wiki import (
     Dataset,
     cell_text,
     download_image,
+    fetch_item_page,
     fetch_soup,
+    find_cards,
+    find_text_link,
     icon_name,
+    image_filename,
+    is_sod_only,
+    remove_sod_content,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_heroes"
-IMAGE_DIR = OUTPUT_DIR / "images" / "heroes"
-# Image paths in the JSON are relative to the output directory.
-IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
+# Folder of the images, relative to the output directory as in the JSON.
+IMAGE_PATH = "images/heroes"
 
 # The hero's page shows its stats on a card drawn over an image named "Hero-box-small.png",
 # or "Hero-box-small-2p.png" for a hero that also has a campaign portrait, and the heroes of
@@ -58,29 +61,15 @@ SPELL_REPLACEMENTS = {
     "Gem": ["Summon Boat or Bless (on maps with no water)"],
 }
 
-# Seconds to wait before fetching each hero's page, so the wiki does not rate limit the
-# scraper (HTTP 429 Too Many Requests).
-PAGE_DELAY = 1.0
-
-# Prefix of the log line for each table row, e.g. "🦸 [HERO: PROCESSED #1]".
-LOG_TAG = "HERO"
-LOG_EMOJI = "🦸"
-
-# Class of the content shown only for The Shadow of Death edition, which the wiki gives
-# beside the Horn of the Abyss content: whole rows of the list, and parts of the pages.
-SOD_ONLY = "onlysod"
-
 logger = logging.getLogger(__name__)
 
 
 def find_box(soup, background: str, page_url):
-    """Return the box drawn over the image whose name starts with background."""
-    for img in soup.select("#mw-content-text img[src]"):
-        if icon_name(img).startswith(background):
-            box = img.find_parent("div", style=re.compile(r"position:\s*relative"))
-            if box is not None:
-                return box
-    raise ValueError(f"no box over {background} found at {page_url}")
+    """Return the first box drawn over the image whose name starts with background."""
+    boxes = find_cards(soup, background)
+    if not boxes:
+        raise ValueError(f"no box over {background} found at {page_url}")
+    return boxes[0]
 
 
 class Card:
@@ -159,8 +148,7 @@ def parse_movement(card: Card, soup) -> int:
 def parse_hero_page(soup, name: str, url: str) -> tuple[Hero, str]:
     """Parse the hero's card and town box into a hero, and the URL of its portrait."""
     # Content that differs between editions is given for both; keep Horn of the Abyss.
-    for tag in soup.select(f"#mw-content-text .{SOD_ONLY}"):
-        tag.extract()
+    remove_sod_content(soup)
 
     town = None
     for div in find_box(soup, TOWN_BOX_BACKGROUND, url).find_all("div"):
@@ -224,31 +212,27 @@ def scrape(session, limit=None) -> list[Hero]:
     heroes: list[Hero] = []
     for number, tr in enumerate(rows, start=1):
         # Heroes that differ between editions have a row for each; keep Horn of the Abyss.
-        sod_only = SOD_ONLY in tr.get("class", [])
-        for tag in tr.select(f".{SOD_ONLY}"):
-            tag.extract()
-        name_td = tr.find("td")
-        # The text link comes after the hero's icon.
-        link = next((a for a in name_td.find_all("a", href=True) if a.get_text(strip=True)), None)
+        sod_only = is_sod_only(tr)
+        remove_sod_content(tr)
+        link = find_text_link(tr.find("td"))
         if link is None:
             logger.warning("Skipped row #%s, it has no link", number)
             continue
         name = link.get_text(strip=True)
         if sod_only:
-            logger.info("%s [%s: IGNORED #%s] %s (SoD)", LOG_EMOJI, LOG_TAG, number, name)
+            DATASET.log_row("IGNORED", number, f"{name} (SoD)")
             continue
 
         url = urllib.parse.urljoin(BASE_URL, link["href"])
-        time.sleep(PAGE_DELAY)
         try:
-            hero, image_url = parse_hero_page(fetch_soup(session, url), name, url)
+            hero, image_url = parse_hero_page(fetch_item_page(session, url), name, url)
         except PARSE_ERRORS as exc:
             logger.warning("Skipped row #%s (%s), could not parse %s: %s", number, name, url, exc)
             continue
 
-        hero.image_file = f"{IMAGE_PATH}/{Path(urllib.parse.unquote(image_url)).name}"
+        hero.image_file = f"{IMAGE_PATH}/{image_filename(image_url)}"
         heroes.append(hero)
-        logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, name)
+        DATASET.log_row("PROCESSED", number, name)
         download_image(session, image_url, OUTPUT_DIR / hero.image_file)
 
     missing = SPELL_REPLACEMENTS.keys() - {hero.name for hero in heroes}
@@ -261,7 +245,8 @@ DATASET = Dataset(
     name="heroes",
     label="heroes",
     json_key="heroes",
-    image_dir=IMAGE_DIR,
-    log_emoji=LOG_EMOJI,
+    image_path=IMAGE_PATH,
+    log_emoji="🦸",
+    log_tag="HERO",
     scrape=scrape,
 )

@@ -3,8 +3,6 @@ download the image of each war machine into output/images/warMachines."""
 
 import logging
 import re
-import urllib.parse
-from pathlib import Path
 
 from homm3_scraper.models import WarMachine
 from homm3_scraper.wiki import (
@@ -15,12 +13,14 @@ from homm3_scraper.wiki import (
     cell_text,
     download_image,
     fetch_soup,
+    find_cards,
+    image_filename,
+    remove_sod_content,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/War_Machine"
-IMAGE_DIR = OUTPUT_DIR / "images" / "warMachines"
-# Image paths in the JSON are relative to the output directory.
-IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
+# Folder of the images, relative to the output directory as in the JSON.
+IMAGE_PATH = "images/warMachines"
 
 # Each war machine has a stat card like a creature's, drawn over this background image.
 CARD_BACKGROUND = "Creature-box.png"
@@ -53,27 +53,7 @@ IMAGE_URLS = {
     "Cannon": f"{BASE_URL}/images/archive/6/62/20250130224450%21Creature_Cannon.png",
 }
 
-# Prefix of the log line for each card, e.g. "🏹 [WAR_MACHINE: PROCESSED #1]".
-LOG_TAG = "WAR_MACHINE"
-LOG_EMOJI = "🏹"
-
-# Class of the content shown only for The Shadow of Death edition, which the wiki gives
-# beside the Horn of the Abyss content.
-SOD_ONLY = "onlysod"
-
 logger = logging.getLogger(__name__)
-
-
-def find_cards(soup) -> list:
-    """Return the stat card of each war machine, in page order."""
-    cards = []
-    for img in soup.select(f'#mw-content-text img[src$="/{CARD_BACKGROUND}"]'):
-        card = img.find_parent("div", style=re.compile(r"position:\s*relative"))
-        if card is not None:
-            cards.append(card)
-    if not cards:
-        raise ValueError(f"No war machine cards found at {PAGE_URL}")
-    return cards
 
 
 def card_texts(card) -> list[str]:
@@ -145,9 +125,10 @@ def scrape(session, limit=None) -> list[WarMachine]:
     soup = fetch_soup(session, PAGE_URL)
     # Content that differs between editions, on the cards and in the damage footnotes, is
     # given for both; keep Horn of the Abyss.
-    for tag in soup.select(f"#mw-content-text .{SOD_ONLY}"):
-        tag.extract()
-    cards = find_cards(soup)[:limit]
+    remove_sod_content(soup)
+    cards = find_cards(soup, CARD_BACKGROUND)[:limit]
+    if not cards:
+        raise ValueError(f"No war machine cards found at {PAGE_URL}")
 
     war_machines: list[WarMachine] = []
     for number, card in enumerate(cards, start=1):
@@ -161,9 +142,9 @@ def scrape(session, limit=None) -> list[WarMachine]:
         if image_url is None:
             logger.warning("No image URL for %s", war_machine.name)
         else:
-            war_machine.image_file = f"{IMAGE_PATH}/{Path(urllib.parse.unquote(image_url)).name}"
+            war_machine.image_file = f"{IMAGE_PATH}/{image_filename(image_url)}"
         war_machines.append(war_machine)
-        logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, war_machine.name)
+        DATASET.log_row("PROCESSED", number, war_machine.name)
         if image_url is not None:
             download_image(session, image_url, OUTPUT_DIR / war_machine.image_file)
 
@@ -177,7 +158,8 @@ DATASET = Dataset(
     name="war-machines",
     label="war machines",
     json_key="warMachines",
-    image_dir=IMAGE_DIR,
-    log_emoji=LOG_EMOJI,
+    image_path=IMAGE_PATH,
+    log_emoji="🏹",
+    log_tag="WAR_MACHINE",
     scrape=scrape,
 )

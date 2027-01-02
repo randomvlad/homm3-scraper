@@ -4,9 +4,7 @@ output/images/secondarySkills."""
 
 import logging
 import re
-import time
 import urllib.parse
-from pathlib import Path
 
 from homm3_scraper.models import SecondarySkill, SkillLevel
 from homm3_scraper.wiki import (
@@ -16,21 +14,22 @@ from homm3_scraper.wiki import (
     Dataset,
     cell_text,
     download_image,
+    fetch_item_page,
     fetch_soup,
     find_header_table,
+    find_text_link,
+    image_filename,
+    is_sod_only,
+    remove_sod_content,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/Secondary_skill"
-IMAGE_DIR = OUTPUT_DIR / "images" / "secondarySkills"
-# Image paths in the JSON are relative to the output directory.
-IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
+# Folder of the images, relative to the output directory as in the JSON.
+IMAGE_PATH = "images/secondarySkills"
 
 # Header of the table listing the skills, on the right of the page.
 LIST_HEADER = "Secondary Skills"
 LEVELS = ("Basic", "Advanced", "Expert")
-# Seconds to wait before fetching each skill's page, so the wiki does not rate limit the
-# scraper (HTTP 429 Too Many Requests).
-PAGE_DELAY = 1.0
 
 # Descriptions to save instead of the wiki's, by skill and level. Each is part of the
 # wiki's description: the rest repeats the Basic level word for word.
@@ -46,14 +45,6 @@ DESCRIPTIONS = {
         "Damage to creatures."
     ),
 }
-
-# Prefix of the log line for each table row, e.g. "🎓 [SECONDARY_SKILL: PROCESSED #1]".
-LOG_TAG = "SECONDARY_SKILL"
-LOG_EMOJI = "🎓"
-
-# Class of the content shown only for The Shadow of Death edition, which the wiki gives
-# beside the Horn of the Abyss content: whole rows and text.
-SOD_ONLY = "onlysod"
 
 logger = logging.getLogger(__name__)
 
@@ -79,8 +70,7 @@ def parse_skill_page(soup, name: str, page_url) -> tuple[list[SkillLevel], dict[
     """Parse the skill's table into its levels, and a mapping of image file to URL."""
     table = find_header_table(soup, name, page_url)
     # Content that differs between editions is given for both; keep Horn of the Abyss.
-    for tag in table.select(f".{SOD_ONLY}"):
-        tag.extract()
+    remove_sod_content(table)
 
     rows = [tr for tr in table.find_all("tr") if tr.find("td", recursive=False)]
     if len(rows) != len(LEVELS):
@@ -91,7 +81,7 @@ def parse_skill_page(soup, name: str, page_url) -> tuple[list[SkillLevel], dict[
     for level, tr in zip(LEVELS, rows, strict=True):
         image_td, description_td = tr.find_all("td", recursive=False)
         image_path = image_td.find("img", src=True)["src"]
-        image_file = f"{IMAGE_PATH}/{Path(urllib.parse.unquote(image_path)).name}"
+        image_file = f"{IMAGE_PATH}/{image_filename(image_path)}"
         image_urls[image_file] = urllib.parse.urljoin(BASE_URL, image_path)
         description = parse_description(description_td, level)
         if replacement := DESCRIPTIONS.get((name, level)):
@@ -114,26 +104,24 @@ def scrape(session, limit=None) -> list[SecondarySkill]:
 
     skills: list[SecondarySkill] = []
     for number, tr in enumerate(rows, start=1):
-        # The text link comes after the skill's icon, and before any edition icon.
-        link = next((a for a in tr.find_all("a", href=True) if a.get_text(strip=True)), None)
+        link = find_text_link(tr)
         if link is None:
             logger.warning("Skipped row #%s, it has no link", number)
             continue
         name = link.get_text(strip=True)
-        if SOD_ONLY in tr.get("class", []):
-            logger.info("%s [%s: IGNORED #%s] %s (SoD)", LOG_EMOJI, LOG_TAG, number, name)
+        if is_sod_only(tr):
+            DATASET.log_row("IGNORED", number, f"{name} (SoD)")
             continue
 
         url = urllib.parse.urljoin(BASE_URL, link["href"])
-        time.sleep(PAGE_DELAY)
         try:
-            levels, image_urls = parse_skill_page(fetch_soup(session, url), name, url)
+            levels, image_urls = parse_skill_page(fetch_item_page(session, url), name, url)
         except PARSE_ERRORS as exc:
             logger.warning("Skipped row #%s (%s), could not parse %s: %s", number, name, url, exc)
             continue
 
         skills.append(SecondarySkill(name=name, url=url, levels=levels))
-        logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, name)
+        DATASET.log_row("PROCESSED", number, name)
         for image_file, image_url in image_urls.items():
             download_image(session, image_url, OUTPUT_DIR / image_file)
     return skills
@@ -143,7 +131,8 @@ DATASET = Dataset(
     name="secondary-skills",
     label="secondary skills",
     json_key="secondarySkills",
-    image_dir=IMAGE_DIR,
-    log_emoji=LOG_EMOJI,
+    image_path=IMAGE_PATH,
+    log_emoji="🎓",
+    log_tag="SECONDARY_SKILL",
     scrape=scrape,
 )

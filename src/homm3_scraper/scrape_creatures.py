@@ -6,7 +6,6 @@ import hashlib
 import logging
 import re
 import shutil
-import time
 import urllib.parse
 
 import requests
@@ -20,10 +19,17 @@ from homm3_scraper.wiki import (
     OUTPUT_DIR,
     PARSE_ERRORS,
     Dataset,
+    cell_text,
     download_image,
+    fetch_item_page,
     fetch_soup,
+    find_cards,
     find_table,
+    find_text_link,
+    format_cost,
     icon_name,
+    is_sod_only,
+    remove_sod_content,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_creatures"
@@ -32,12 +38,12 @@ COMPARISON_URL = f"{BASE_URL}/index.php/Comparison_of_All_Creatures"
 # List the adventure map images and the portraits of the creatures, over several pages.
 ADVENTURE_MAP_CATEGORY_URL = f"{BASE_URL}/index.php?title=Category:Adventure_Map_Creature_webp"
 PORTRAIT_CATEGORY_URL = f"{BASE_URL}/index.php?title=Category:Creature_portraits"
-IMAGE_DIR = OUTPUT_DIR / "images" / "creatures"
 # Adventure map images made from map editor screenshots, for creatures the wiki has none
 # for; see scripts/convert_creature_screenshots.py.
 ASSET_IMAGE_DIR = ASSETS_DIR / "creatures"
-# Image paths in the JSON are relative to the output directory.
-IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
+# Folder of the images, relative to the output directory as in the JSON.
+IMAGE_PATH = "images/creatures"
+IMAGE_DIR = OUTPUT_DIR / IMAGE_PATH
 
 STAT_COLUMNS = ("Att", "Def", "Dmg-", "Dmg+", "HP", "Spd", "Grw")
 # The column after "Cost" has no header: it holds the cost in resources other than gold.
@@ -73,25 +79,7 @@ PORTRAIT_BACKGROUND_ICON = re.compile(r"CreatureBackground_")
 PORTRAIT_SOURCE_DIR = IMAGE_DIR / "portrait-sources"
 PORTRAIT_IMAGE = "{name}_(portrait).png"
 
-# Seconds to wait before fetching each creature's page, so the wiki does not rate limit the
-# scraper (HTTP 429 Too Many Requests).
-PAGE_DELAY = 1.0
-
-# Prefix of the log line for each table row, e.g. "🐉 [CREATURE: PROCESSED #1]".
-LOG_TAG = "CREATURE"
-LOG_EMOJI = "🐉"
-
-# Class of the content shown only for The Shadow of Death edition, which the wiki gives
-# beside the Horn of the Abyss content: whole rows and cell contents.
-SOD_ONLY = "onlysod"
-
 logger = logging.getLogger(__name__)
-
-
-def cell_text(td) -> str:
-    text = re.sub(r"\s+", " ", td.get_text()).strip()
-    # Links within the text can leave a space before punctuation, e.g. "Flying , Undead".
-    return re.sub(r" +(?=[,.;)])", "", text)
 
 
 def parse_int(td) -> int:
@@ -106,11 +94,7 @@ def parse_cost(*tds) -> str:
     for td in tds:
         for node in td.descendants:
             if node.name == "img" and amount and node.get("alt") not in EDITION_ICONS:
-                resource = node.get("alt", "").lower()
-                # The gem icon is named in singular, whatever the amount.
-                if resource == "gem" and amount != "1":
-                    resource = "gems"
-                costs.append(f"{amount} {resource}")
+                costs.append(format_cost(amount, node.get("alt", "")))
                 amount = ""
             elif isinstance(node, str) and (match := re.search(r"\d+", node)):
                 amount = match[0]
@@ -119,25 +103,18 @@ def parse_cost(*tds) -> str:
     return ", ".join(costs)
 
 
-def find_name_link(td):
-    """Return the link to the creature's page in its name cell, or None if there is none."""
-    # The first link wraps the portrait (no text); the text link comes after it.
-    return next((a for a in td.find_all("a", href=True) if a.get_text(strip=True)), None)
-
-
 def creature_url(link) -> str:
     return urllib.parse.urljoin(BASE_URL, link["href"])
 
 
 def parse_row(tr, columns) -> Creature:
     # Stats that differ between editions are listed for both; keep Horn of the Abyss.
-    for tag in tr.select(f".{SOD_ONLY}"):
-        tag.extract()
+    remove_sod_content(tr)
 
     tds = tr.find_all("td", recursive=False)
     cells = {column: tds[columns[column]] for column in COLUMNS}
 
-    link = find_name_link(cells["Name"])
+    link = find_text_link(cells["Name"])
     # The town is only shown as an image, with its name in the title of a <span>.
     town = cells["Town"].select_one("span[title]")["title"]
     attack, defense, damage_min, damage_max, health, speed, growth = (
@@ -173,12 +150,11 @@ def fetch_growth_max(session) -> dict[str, int]:
     )
     growth_max: dict[str, int] = {}
     for tr in table.find_all("tr"):
-        if SOD_ONLY in tr.get("class", []):
+        if is_sod_only(tr):
             continue
-        for tag in tr.select(f".{SOD_ONLY}"):
-            tag.extract()
+        remove_sod_content(tr)
         tds = tr.find_all("td", recursive=False)
-        link = find_name_link(tds[columns["Name"]]) if tds else None
+        link = find_text_link(tds[columns["Name"]]) if tds else None
         # Rows without a link are headers, or averages such as "Average Lvl 1".
         if not link:
             continue
@@ -253,11 +229,8 @@ def save_image(session, creature: Creature, adventure_map_images, portraits) -> 
 
 def find_card(soup, creature: Creature):
     """Return the creature's card on its page."""
-    for img in soup.select("#mw-content-text img[src]"):
-        if not icon_name(img).startswith(CARD_BACKGROUND):
-            continue
-        card = img.find_parent("div", style=re.compile(r"position:\s*relative"))
-        if card and next(card.stripped_strings, None) == creature.name:
+    for card in find_cards(soup, CARD_BACKGROUND):
+        if next(card.stripped_strings, None) == creature.name:
             return card
     raise ValueError("no card")
 
@@ -273,12 +246,10 @@ def find_card_image(card, pattern: re.Pattern):
 def save_portrait(session, creature: Creature) -> str | None:
     """Download the portrait on the creature's page and its background, and merge them into
     IMAGE_DIR. Return the file name, or None if that failed (logged)."""
-    time.sleep(PAGE_DELAY)
     try:
-        soup = fetch_soup(session, creature.url)
+        soup = fetch_item_page(session, creature.url)
         # Images are given for both editions; keep Horn of the Abyss.
-        for tag in soup.select(f"#mw-content-text .{SOD_ONLY}"):
-            tag.extract()
+        remove_sod_content(soup)
         card = find_card(soup, creature)
         images = [
             find_card_image(card, pattern) for pattern in (PORTRAIT_BACKGROUND_ICON, PORTRAIT_ICON)
@@ -312,15 +283,10 @@ def scrape(session, limit=None) -> list[Creature]:
 
     creatures: list[Creature] = []
     for number, tr in enumerate(rows, start=1):
-        if SOD_ONLY in tr.get("class", []):
-            name = tr.find("a", string=True)
-            logger.info(
-                "%s [%s: IGNORED #%s] %s (SoD)",
-                LOG_EMOJI,
-                LOG_TAG,
-                number,
-                name.get_text(strip=True) if name else "",
-            )
+        if is_sod_only(tr):
+            link = find_text_link(tr)
+            name = link.get_text(strip=True) if link else ""
+            DATASET.log_row("IGNORED", number, f"{name} (SoD)")
             continue
         try:
             creature = parse_row(tr, columns)
@@ -333,7 +299,7 @@ def scrape(session, limit=None) -> list[Creature]:
             logger.warning("No maximum growth found for %s", creature.name)
 
         creatures.append(creature)
-        logger.info("%s [%s: PROCESSED #%s] %s", LOG_EMOJI, LOG_TAG, number, creature.name)
+        DATASET.log_row("PROCESSED", number, creature.name)
         image_name = save_image(session, creature, adventure_map_images, portraits)
         if image_name:
             gif = webp_to_gif(IMAGE_DIR / image_name)
@@ -348,7 +314,8 @@ DATASET = Dataset(
     name="creatures",
     label="creatures",
     json_key="creatures",
-    image_dir=IMAGE_DIR,
-    log_emoji=LOG_EMOJI,
+    image_path=IMAGE_PATH,
+    log_emoji="🐉",
+    log_tag="CREATURE",
     scrape=scrape,
 )

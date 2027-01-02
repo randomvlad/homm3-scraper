@@ -20,18 +20,16 @@ from homm3_scraper.wiki import (
     download_image,
     fetch_soup,
     find_table,
+    image_filename,
+    is_sod_only,
+    remove_sod_content,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_adventure_map_objects"
-IMAGE_DIR = OUTPUT_DIR / "images" / "adventureMapObjects"
-# Image paths in the JSON are relative to the output directory.
-IMAGE_PATH = IMAGE_DIR.relative_to(OUTPUT_DIR).as_posix()
+# Folder of the images, relative to the output directory as in the JSON.
+IMAGE_PATH = "images/adventureMapObjects"
 
 COLUMNS = ("Picture", "Adventure map object", "Visiting scheme")
-
-# Prefix of the log line for each table row, e.g. "📍 [ADVENTURE_MAP_OBJECT: PROCESSED #1]".
-LOG_TAG = "ADVENTURE_MAP_OBJECT"
-LOG_EMOJI = "📍"
 
 # Table rows to ignore, by object name on the wiki.
 IGNORED = {
@@ -203,10 +201,6 @@ ARTIFACT_CLASSES = {
     "Artifact (R)": "Relic Artifact",
 }
 
-# Class of the content shown only for The Shadow of Death edition, which the wiki gives
-# beside the Horn of the Abyss content: whole rows, images and text.
-SOD_ONLY = "onlysod"
-
 # Delimits the alt text of an icon while a description is being assembled.
 ICON = "\0"
 
@@ -223,8 +217,7 @@ def parse_images(td) -> dict[str, str]:
         if tag.get("alt") in EDITION_ICONS:
             continue
         path = tag.get("src") or tag["href"]
-        filename = Path(urllib.parse.unquote(path)).name
-        image_file = f"{IMAGE_PATH}/{filename}"
+        image_file = f"{IMAGE_PATH}/{image_filename(path)}"
         images[image_file] = urllib.parse.urljoin(BASE_URL, path)
     return images
 
@@ -276,8 +269,7 @@ def parse_row(tr, columns) -> tuple[AdventureMapObject, dict[str, str]]:
 
     # Content that differs between editions is given for both; keep Horn of the Abyss.
     for td in (picture_td, object_td, scheme_td):
-        for tag in td.select(f".{SOD_ONLY}"):
-            tag.extract()
+        remove_sod_content(td)
 
     pictures = parse_images(picture_td)
     schemes = parse_images(scheme_td)
@@ -373,7 +365,7 @@ def replace_image(map_object: AdventureMapObject, image_urls: dict[str, str]):
     image_urls[image_file] = url
 
 
-def merge_images(target: AdventureMapObject, other: AdventureMapObject):
+def add_images(target: AdventureMapObject, other: AdventureMapObject):
     """Add the images of another object which the target does not have yet."""
     target.image_files = list(dict.fromkeys(target.image_files + other.image_files))
     target.visiting_scheme_image_files = list(
@@ -409,12 +401,10 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
         try:
             parsed, image_urls = parse_row(tr, columns)
             if parsed.name in IGNORED:
-                logger.info("%s [%s: IGNORED #%s] %s", LOG_EMOJI, LOG_TAG, number, parsed.name)
+                DATASET.log_row("IGNORED", number, parsed.name)
                 continue
-            if SOD_ONLY in tr.get("class", []):
-                logger.info(
-                    "%s [%s: IGNORED #%s] %s (SoD)", LOG_EMOJI, LOG_TAG, number, parsed.name
-                )
+            if is_sod_only(tr):
+                DATASET.log_row("IGNORED", number, f"{parsed.name} (SoD)")
                 continue
             row_objects = expand_resources(parsed) if parsed.name == RESOURCES else [parsed]
         except PARSE_ERRORS as exc:
@@ -443,20 +433,12 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
                     map_object.visiting_scheme_image_files = []
                 key = (map_object.name, map_object.environment, map_object.description)
                 if key in objects:
-                    merge_images(objects[key], map_object)
+                    add_images(objects[key], map_object)
                     action = "MERGED"
                 else:
                     objects[key] = map_object
                     action = "PROCESSED"
-                logger.info(
-                    "%s [%s: %s #%s] %s (%s)",
-                    LOG_EMOJI,
-                    LOG_TAG,
-                    action,
-                    number,
-                    map_object.name,
-                    map_object.environment,
-                )
+                DATASET.log_row(action, number, f"{map_object.name} ({map_object.environment})")
                 download_images(session, map_object, image_urls)
 
     # Once all rows are merged, as merged objects can gain images.
@@ -469,7 +451,8 @@ DATASET = Dataset(
     name="adventure-map-objects",
     label="adventure map objects",
     json_key="adventureMapObjects",
-    image_dir=IMAGE_DIR,
-    log_emoji=LOG_EMOJI,
+    image_path=IMAGE_PATH,
+    log_emoji="📍",
+    log_tag="ADVENTURE_MAP_OBJECT",
     scrape=scrape,
 )
