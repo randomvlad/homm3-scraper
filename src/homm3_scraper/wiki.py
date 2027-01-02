@@ -22,8 +22,11 @@ from homm3_scraper.images import set_dpi
 BASE_URL = "https://heroes.thelazy.net"
 # The repository, unless the package is installed elsewhere, outside of it.
 ROOT = Path(__file__).resolve().parents[2]
-# Where the output goes by default: in the repository, or else in the current folder.
-OUTPUT_DIR = (ROOT if (ROOT / "pyproject.toml").is_file() else Path.cwd()) / "output"
+# Where files are written by default: in the repository, or else in the current folder.
+WORK_DIR = ROOT if (ROOT / "pyproject.toml").is_file() else Path.cwd()
+OUTPUT_DIR = WORK_DIR / "output"
+# Wiki pages saved with --cache.
+CACHE_DIR = WORK_DIR / ".cache" / "pages"
 # Images made by hand for items the wiki has none for.
 ASSETS_DIR = ROOT / "assets"
 USER_AGENT = (
@@ -142,10 +145,14 @@ class WikiUnavailableError(Exception):
 
 class WikiSession(requests.Session):
     """A session that retries failed requests. Once out of retries, it raises the connection
-    error, or returns the response with the error status."""
+    error, or returns the response with the error status. With a cache_dir, pages are saved
+    there, and read from there from then on."""
 
-    def __init__(self):
+    def __init__(self, cache_dir: Path | None = None):
         super().__init__()
+        self.cache_dir = cache_dir
+        # Number of pages read from the cache.
+        self.cached_pages = 0
         # Item pages in a row that could not be fetched.
         self.failed_pages = 0
         retry = LoggedRetry(
@@ -157,17 +164,45 @@ class WikiSession(requests.Session):
         )
         self.mount("https://", HTTPAdapter(max_retries=retry))
 
+    def cache_file(self, url: str) -> Path | None:
+        """Return the file a page is saved in, e.g. "Gem.html", or None without a cache."""
+        if self.cache_dir is None:
+            return None
+        page = urllib.parse.urldefrag(url).url.removeprefix(f"{BASE_URL}/index.php").lstrip("/?")
+        return self.cache_dir / f"{urllib.parse.quote(page, safe="%'()=&+,!")}.html"
 
-def fetch_soup(session, url) -> BeautifulSoup:
+    def is_cached(self, url: str) -> bool:
+        file = self.cache_file(url)
+        return file is not None and file.is_file()
+
+
+def fetch_html(session: WikiSession, url) -> str:
+    """Return the HTML of a page, from the cache if the session has one."""
+    file = session.cache_file(url)
+    if file and file.is_file():
+        session.cached_pages += 1
+        return file.read_bytes().decode()
     resp = session.get(url, headers={"User-Agent": USER_AGENT}, timeout=30)
     resp.raise_for_status()
-    return BeautifulSoup(resp.text, "html.parser")
+    if file:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        # Renamed once complete, so that an interrupted run leaves no partial page.
+        partial = file.with_suffix(".partial")
+        partial.write_bytes(resp.text.encode())
+        partial.replace(file)
+    return resp.text
+
+
+def fetch_soup(session: WikiSession, url) -> BeautifulSoup:
+    return BeautifulSoup(fetch_html(session, url), "html.parser")
 
 
 def fetch_item_page(session: WikiSession, url) -> BeautifulSoup:
-    """Fetch the page of a single item, after a delay, as there is one for each item. Raise
-    WikiUnavailableError instead of the request's error after MAX_FAILED_PAGES in a row."""
-    time.sleep(PAGE_DELAY)
+    """Fetch the page of a single item, after a delay unless it is cached, as there is one for
+    each item. Raise WikiUnavailableError instead of the request's error after
+    MAX_FAILED_PAGES in a row."""
+    if not session.is_cached(url):
+        time.sleep(PAGE_DELAY)
     try:
         soup = fetch_soup(session, url)
     except requests.RequestException as exc:

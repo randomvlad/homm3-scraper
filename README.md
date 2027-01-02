@@ -49,6 +49,14 @@ Results are written to `output/`, which is git-ignored, or to the folder given w
 
 A few creatures have no adventure map image on the wiki, and use one made from a map editor screenshot instead; see [Images from map editor screenshots](docs/data-format.md#images-from-map-editor-screenshots).
 
+## Validating the output
+
+```sh
+uv run scripts/validate_output.py
+```
+
+Lists what looks wrong in `output/`, and exits with status 1 if there is anything: datasets with fewer items than expected, empty fields, missing images, and heroes or dwellings with a creature, skill or spell that is not in its dataset. Run it before deploying, as it also catches data from a run with `--limit` or with skipped rows.
+
 ## Deploying to the Alfred workflow
 
 ```sh
@@ -58,10 +66,22 @@ uv run scripts/deploy_to_alfred.py
 
 Copies every `output/*.json` file, and only the images they reference, into `workflow/data/` of the [alfred-homm3](https://github.com/randomvlad/alfred-homm3) repository. That repository is found at `--alfred-dir`, else at `$ALFRED_HOMM3_DIR`, else next to this one. Only new or changed files are copied. Images that are in the workflow's image folders but no longer referenced (such as WebP images replaced by GIFs) are removed. If a referenced image is missing from `output/`, nothing is copied. Afterwards, run `python3 scripts/build_data.py` in alfred-homm3.
 
+## Development
+
+```sh
+uv run pytest                              # does not contact the wiki
+uv run ruff check && uv run ruff format
+uv run homm3-scraper heroes --cache        # keep the wiki's pages, to work on a parser
+```
+
+With `--cache`, pages are saved in `.cache/pages/` (git-ignored) and read from there on later runs with `--cache`, which takes seconds. They are kept until you delete that folder. Runs without it always fetch the current pages.
+
+The tests run the scraper on the cut-down wiki pages in `tests/fixtures/pages/`, and compare the result with [`items-sample.json`](items-sample.json). If a change to a parser changes the output on purpose, update the sample to match.
+
 ## Credits
 
 Data and images come from the [Heroes 3 wiki](https://heroes.thelazy.net) and its contributors. Heroes of Might and Magic is a trademark of Ubisoft. This is an unofficial fan project.
 
 ## License
 
-The source code is available under the [MIT License](LICENSE). It does not cover game data, text or images, including those in `assets/`, which belong to their respective owners.
+The source code is available under the [MIT License](LICENSE). It does not cover game data, text or images, including those in `assets/` and `tests/fixtures/`, which belong to their respective owners.

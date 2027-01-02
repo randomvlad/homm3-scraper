@@ -17,6 +17,7 @@ from homm3_scraper import (
     scrape_war_machines,
 )
 from homm3_scraper.wiki import (
+    CACHE_DIR,
     OUTPUT_DIR,
     Dataset,
     WikiSession,
@@ -62,6 +63,12 @@ def parse_args(argv=None) -> argparse.Namespace:
         default=OUTPUT_DIR,
         help="folder to write the JSON files and images to (default: %(default)s)",
     )
+    parser.add_argument(
+        "--cache",
+        action="store_true",
+        help="read wiki pages saved by earlier runs with --cache, and save the others, in "
+        f"{CACHE_DIR}; delete that folder to fetch new pages",
+    )
     args = parser.parse_args(argv)
 
     unknown = [name for name in args.datasets if name != ALL and name not in DATASETS]
@@ -98,7 +105,7 @@ def main(argv=None) -> int:
     summaries = []
     failed = []
     output_dir = args.output_dir.expanduser().resolve()
-    session = WikiSession()
+    session = WikiSession(CACHE_DIR if args.cache else None)
     for dataset in args.datasets:
         logger.info("Scraping %s", dataset.label)
         try:
@@ -107,6 +114,8 @@ def main(argv=None) -> int:
             logger.exception("Failed to scrape %s", dataset.label)
             failed.append(dataset.name)
 
+    if session.cached_pages:
+        logger.info("Read %d pages from the cache, %s", session.cached_pages, CACHE_DIR)
     for summary in summaries:
         logger.info(summary)
     incomplete = [
