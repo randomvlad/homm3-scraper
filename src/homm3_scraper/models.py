@@ -1,14 +1,41 @@
 """Data classes representing scraped artifacts, external dwellings, adventure map objects,
 creatures, secondary skills, spells, war machines and heroes."""
 
-from __future__ import annotations
-
-from dataclasses import dataclass, field
+import re
+from dataclasses import dataclass, field, fields
 from typing import Any
 
+# Environments of adventure map objects.
+LAND, WATER, SUBTERRANEAN = "Land", "Water", "Subterranean"
 
-@dataclass
-class Effect:
+
+def json_key(name: str) -> str:
+    """Convert a field name to its JSON key, e.g. "image_file" -> "imageFile"."""
+    return re.sub(r"_([a-z])", lambda match: match[1].upper(), name)
+
+
+def to_json(value: Any) -> Any:
+    if isinstance(value, Model):
+        return value.to_dict()
+    if isinstance(value, list):
+        return [to_json(item) for item in value]
+    return value
+
+
+class Model:
+    """Base of the data classes. Their fields are in the order of the JSON."""
+
+    def to_dict(self) -> dict[str, Any]:
+        """Convert to JSON: each field by its name in camel case, or by the "json" key in
+        its metadata, for names that are Python keywords or too vague."""
+        return {
+            f.metadata.get("json", json_key(f.name)): to_json(getattr(self, f.name))
+            for f in fields(self)
+        }
+
+
+@dataclass(kw_only=True)
+class Effect(Model):
     type: str
     attack: int = 0
     defense: int = 0
@@ -16,99 +43,36 @@ class Effect:
     knowledge: int = 0
     description: str = ""
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Effect:
-        return cls(
-            type=data.get("type", ""),
-            attack=data.get("attack", 0),
-            defense=data.get("defense", 0),
-            power=data.get("power", 0),
-            knowledge=data.get("knowledge", 0),
-            description=data.get("description", ""),
-        )
-
     def to_dict(self) -> dict[str, Any]:
-        result: dict[str, Any] = {"type": self.type}
-        if self.attack:
-            result["attack"] = self.attack
-        if self.defense:
-            result["defense"] = self.defense
-        if self.power:
-            result["power"] = self.power
-        if self.knowledge:
-            result["knowledge"] = self.knowledge
-        if self.description:
-            result["description"] = self.description
-        return result
+        """Leave out the bonuses that are 0, and an empty description."""
+        return {key: value for key, value in super().to_dict().items() if value}
 
 
-@dataclass
-class Artifact:
+@dataclass(kw_only=True)
+class Artifact(Model):
     name: str
     slot: str
-    artifact_class: str
+    artifact_class: str = field(metadata={"json": "class"})
     cost: int | None
     effect: list[Effect] = field(default_factory=list)
     combo: str = ""
     url: str = ""
     image_file: str = ""
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Artifact:
-        return cls(
-            name=data["name"],
-            slot=data.get("slot", ""),
-            artifact_class=data.get("class", ""),
-            cost=data.get("cost"),
-            effect=[Effect.from_dict(e) for e in data.get("effect", [])],
-            combo=data.get("combo", ""),
-            url=data.get("url", ""),
-            image_file=data.get("imageFile", ""),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "slot": self.slot,
-            "class": self.artifact_class,
-            "cost": self.cost,
-            "effect": [e.to_dict() for e in self.effect],
-            "combo": self.combo,
-            "url": self.url,
-            "imageFile": self.image_file,
-        }
-
     def all_image_files(self) -> list[str]:
         return [self.image_file] if self.image_file else []
 
 
-@dataclass
-class DwellingUnit:
+@dataclass(kw_only=True)
+class DwellingUnit(Model):
     name: str
     level: int
     cost: str
     growth: int
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> DwellingUnit:
-        return cls(
-            name=data["name"],
-            level=data["level"],
-            cost=data.get("cost", ""),
-            growth=data["growth"],
-        )
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "level": self.level,
-            "cost": self.cost,
-            "growth": self.growth,
-        }
-
-
-@dataclass
-class ExternalDwelling:
+@dataclass(kw_only=True)
+class ExternalDwelling(Model):
     name: str
     guarded_by: str
     town: str
@@ -117,35 +81,12 @@ class ExternalDwelling:
     image_file: str = ""
     visiting_scheme_image_file: str = ""
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> ExternalDwelling:
-        return cls(
-            name=data["name"],
-            guarded_by=data.get("guardedBy", ""),
-            town=data.get("town", ""),
-            units=[DwellingUnit.from_dict(u) for u in data.get("units", [])],
-            url=data.get("url", ""),
-            image_file=data.get("imageFile", ""),
-            visiting_scheme_image_file=data.get("visitingSchemeImageFile", ""),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "guardedBy": self.guarded_by,
-            "town": self.town,
-            "units": [u.to_dict() for u in self.units],
-            "url": self.url,
-            "imageFile": self.image_file,
-            "visitingSchemeImageFile": self.visiting_scheme_image_file,
-        }
-
     def all_image_files(self) -> list[str]:
         return [f for f in (self.image_file, self.visiting_scheme_image_file) if f]
 
 
-@dataclass
-class Creature:
+@dataclass(kw_only=True)
+class Creature(Model):
     name: str
     town: str
     # E.g. "1", or "1+" for an upgrade, or "3++" for a second upgrade.
@@ -157,162 +98,63 @@ class Creature:
     health: int
     speed: int
     growth: int
-    cost: str
     # Weekly growth with all growth buildings of the town. None if the wiki lists none.
     growth_max: int | None = None
+    cost: str
     special: str = ""
     url: str = ""
     image_file: str = ""
     portrait_image_file: str = ""
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Creature:
-        return cls(
-            name=data["name"],
-            town=data.get("town", ""),
-            level=data["level"],
-            attack=data["attack"],
-            defense=data["defense"],
-            damage_min=data["damageMin"],
-            damage_max=data["damageMax"],
-            health=data["health"],
-            speed=data["speed"],
-            growth=data["growth"],
-            cost=data.get("cost", ""),
-            growth_max=data.get("growthMax"),
-            special=data.get("special", ""),
-            url=data.get("url", ""),
-            image_file=data.get("imageFile", ""),
-            portrait_image_file=data.get("portraitImageFile", ""),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "town": self.town,
-            "level": self.level,
-            "attack": self.attack,
-            "defense": self.defense,
-            "damageMin": self.damage_min,
-            "damageMax": self.damage_max,
-            "health": self.health,
-            "speed": self.speed,
-            "growth": self.growth,
-            "growthMax": self.growth_max,
-            "cost": self.cost,
-            "special": self.special,
-            "url": self.url,
-            "imageFile": self.image_file,
-            "portraitImageFile": self.portrait_image_file,
-        }
-
     def all_image_files(self) -> list[str]:
         return [image for image in (self.image_file, self.portrait_image_file) if image]
 
 
-@dataclass
-class AdventureMapObject:
+@dataclass(kw_only=True)
+class AdventureMapObject(Model):
     name: str
+    environment: str = LAND
     description: str
-    environment: str = "Land"
     url: str = ""
     image_files: list[str] = field(default_factory=list)
     visiting_scheme_image_files: list[str] = field(default_factory=list)
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> AdventureMapObject:
-        return cls(
-            name=data["name"],
-            description=data.get("description", ""),
-            environment=data.get("environment", "Land"),
-            url=data.get("url", ""),
-            image_files=list(data.get("imageFiles", [])),
-            visiting_scheme_image_files=list(data.get("visitingSchemeImageFiles", [])),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "environment": self.environment,
-            "description": self.description,
-            "url": self.url,
-            "imageFiles": self.image_files,
-            "visitingSchemeImageFiles": self.visiting_scheme_image_files,
-        }
 
     def all_image_files(self) -> list[str]:
         return self.image_files + self.visiting_scheme_image_files
 
 
-@dataclass
-class SkillLevel:
+@dataclass(kw_only=True)
+class SkillLevel(Model):
     # "Basic", "Advanced" or "Expert".
     level: str
     description: str
     image_file: str = ""
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> SkillLevel:
-        return cls(
-            level=data["level"],
-            description=data.get("description", ""),
-            image_file=data.get("imageFile", ""),
-        )
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "level": self.level,
-            "description": self.description,
-            "imageFile": self.image_file,
-        }
-
-
-@dataclass
-class SecondarySkill:
+@dataclass(kw_only=True)
+class SecondarySkill(Model):
     name: str
     url: str = ""
     levels: list[SkillLevel] = field(default_factory=list)
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> SecondarySkill:
-        return cls(
-            name=data["name"],
-            url=data.get("url", ""),
-            levels=[SkillLevel.from_dict(level) for level in data.get("levels", [])],
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "url": self.url,
-            "levels": [level.to_dict() for level in self.levels],
-        }
 
     def all_image_files(self) -> list[str]:
         return [level.image_file for level in self.levels if level.image_file]
 
 
-@dataclass
-class SpellEffect:
+@dataclass(kw_only=True)
+class SpellEffect(Model):
     # "Basic", "Advanced" or "Expert".
     type: str
     effect: str
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> SpellEffect:
-        return cls(type=data["type"], effect=data.get("effect", ""))
 
-    def to_dict(self) -> dict[str, Any]:
-        return {"type": self.type, "effect": self.effect}
-
-
-@dataclass
-class Spell:
+@dataclass(kw_only=True)
+class Spell(Model):
     name: str
     # "All", "Air Magic", "Earth Magic", "Fire Magic" or "Water Magic".
     school: str
     # "Combat Damage", "Combat Utility" or "Adventure Map".
-    spell_type: str
+    spell_type: str = field(metadata={"json": "type"})
     # E.g. "1st".
     level: str
     # Spell points, as the wiki gives them, e.g. "5/4".
@@ -322,39 +164,12 @@ class Spell:
     url: str = ""
     image_file: str = ""
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Spell:
-        return cls(
-            name=data["name"],
-            school=data.get("school", ""),
-            spell_type=data.get("type", ""),
-            level=data.get("level", ""),
-            cost=data.get("cost", ""),
-            duration=data.get("duration", ""),
-            effects=[SpellEffect.from_dict(e) for e in data.get("effects", [])],
-            url=data.get("url", ""),
-            image_file=data.get("imageFile", ""),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "school": self.school,
-            "type": self.spell_type,
-            "level": self.level,
-            "cost": self.cost,
-            "duration": self.duration,
-            "effects": [e.to_dict() for e in self.effects],
-            "url": self.url,
-            "imageFile": self.image_file,
-        }
-
     def all_image_files(self) -> list[str]:
         return [self.image_file] if self.image_file else []
 
 
-@dataclass
-class WarMachine:
+@dataclass(kw_only=True)
+class WarMachine(Model):
     name: str
     attack: int
     defense: int
@@ -368,60 +183,24 @@ class WarMachine:
     url: str = ""
     image_file: str = ""
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> WarMachine:
-        return cls(
-            name=data["name"],
-            attack=data["attack"],
-            defense=data["defense"],
-            shots=data["shots"],
-            damage=data.get("damage", ""),
-            health=data["health"],
-            cost=data.get("cost", ""),
-            special=data.get("special", ""),
-            url=data.get("url", ""),
-            image_file=data.get("imageFile", ""),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "attack": self.attack,
-            "defense": self.defense,
-            "shots": self.shots,
-            "damage": self.damage,
-            "health": self.health,
-            "cost": self.cost,
-            "special": self.special,
-            "url": self.url,
-            "imageFile": self.image_file,
-        }
-
     def all_image_files(self) -> list[str]:
         return [self.image_file] if self.image_file else []
 
 
-@dataclass
-class HeroSkill:
+@dataclass(kw_only=True)
+class HeroSkill(Model):
     name: str
     # "Basic", "Advanced" or "Expert".
     level: str
 
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> HeroSkill:
-        return cls(name=data["name"], level=data["level"])
 
-    def to_dict(self) -> dict[str, Any]:
-        return {"name": self.name, "level": self.level}
-
-
-@dataclass
-class Hero:
+@dataclass(kw_only=True)
+class Hero(Model):
     name: str
     race: str
     # "Male" or "Female".
     gender: str
-    hero_class: str
+    hero_class: str = field(metadata={"json": "class"})
     town: str
     attack: int
     defense: int
@@ -436,47 +215,6 @@ class Hero:
     starter_army: list[str] = field(default_factory=list)
     url: str = ""
     image_file: str = ""
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Hero:
-        return cls(
-            name=data["name"],
-            race=data.get("race", ""),
-            gender=data.get("gender", ""),
-            hero_class=data.get("class", ""),
-            town=data.get("town", ""),
-            attack=data["attack"],
-            defense=data["defense"],
-            power=data["power"],
-            knowledge=data["knowledge"],
-            movement=data["movement"],
-            specialty=data.get("specialty", ""),
-            skills=[HeroSkill.from_dict(s) for s in data.get("skills", [])],
-            spells=list(data.get("spells", [])),
-            starter_army=list(data.get("starterArmy", [])),
-            url=data.get("url", ""),
-            image_file=data.get("imageFile", ""),
-        )
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "name": self.name,
-            "race": self.race,
-            "gender": self.gender,
-            "class": self.hero_class,
-            "town": self.town,
-            "attack": self.attack,
-            "defense": self.defense,
-            "power": self.power,
-            "knowledge": self.knowledge,
-            "movement": self.movement,
-            "specialty": self.specialty,
-            "skills": [s.to_dict() for s in self.skills],
-            "spells": self.spells,
-            "starterArmy": self.starter_army,
-            "url": self.url,
-            "imageFile": self.image_file,
-        }
 
     def all_image_files(self) -> list[str]:
         return [self.image_file] if self.image_file else []

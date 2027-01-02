@@ -19,6 +19,7 @@ from homm3_scraper.wiki import (
     find_text_link,
     image_filename,
     remove_sod_content,
+    warn_unused,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_artifacts"
@@ -182,6 +183,11 @@ def scrape(session, limit=None) -> list[Artifact]:
         artifacts.append(artifact)
         DATASET.log_row("PROCESSED", number, artifact.name)
         download_image(session, image_url, OUTPUT_DIR / artifact.image_file)
+
+    if limit is None:
+        names = {artifact.name for artifact in artifacts}
+        warn_unused("REMOVED_EFFECTS", REMOVED_EFFECTS, names)
+        warn_unused("REPLACED_EFFECTS", REPLACED_EFFECTS, names)
     return artifacts
 
 

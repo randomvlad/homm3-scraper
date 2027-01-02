@@ -74,7 +74,7 @@ Where stats differ between editions, the Horn of the Abyss values are used. A fe
 - `imageFiles`, `visitingSchemeImageFiles`: relative to `output/`
 - `imageFiles` of an animated object are GIFs converted from the wiki's WebP, the same way as for external dwellings (see above). Objects whose WebP shows a different variant in each frame instead of an animation, such as `Black_Tower_3in1.webp`, keep their WebP; see `STILL_IMAGES`. Crypt and Ivory Tower use an animated image in place of the one in their row; see `IMAGE_REPLACEMENTS`.
 
-Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAMED` and `REPLACEMENTS` in [`scrape_adventure_map_objects.py`](../src/homm3_scraper/scrape_adventure_map_objects.py).
+Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAMED` and `REPLACEMENTS` in [`adventure_map_overrides.py`](../src/homm3_scraper/adventure_map_overrides.py), which also holds `STILL_IMAGES` and `IMAGE_REPLACEMENTS`.
 
 ## Creature
 
@@ -103,7 +103,7 @@ Rows that the scraper skips, renames or replaces are listed in `IGNORED`, `RENAM
 - `level`: `+` marks an upgrade, `++` a second upgrade
 - `growth`, `growthMax`: base and maximum weekly growth. The maximum is the "Max Gr" column of [Comparison of All Creatures](https://heroes.thelazy.net/index.php/Comparison_of_All_Creatures), or `null` if the creature is not listed there
 - `cost`: cost per unit
-- `imageFile`: the adventure map image from [Category:Adventure Map Creature webp](https://heroes.thelazy.net/index.php?title=Category:Adventure_Map_Creature_webp), preferring the Horn of the Abyss version. Creatures without one (those of Bulwark) get the image made from a map editor screenshot in `assets/creatures/` (see below), or else their portrait from [Category:Creature portraits](https://heroes.thelazy.net/index.php?title=Category:Creature_portraits). Relative to `output/`
+- `imageFile`: the adventure map image from [Category:Adventure Map Creature webp](https://heroes.thelazy.net/index.php?title=Category:Adventure_Map_Creature_webp), preferring the Horn of the Abyss version. Creatures without one (those of Bulwark) get the image made from a map editor screenshot in `assets/creatures/` (see below). Empty if there is none either. Relative to `output/`
 - `imageFile` of an animated creature is a GIF converted from the wiki's WebP, the same way as for external dwellings (see above). The images made from map editor screenshots are still, and stay WebP.
 - `portraitImageFile`: the 100 x 130 portrait from the creature's page, preferring the Horn of the Abyss version, merged with the background of its town that the wiki shows behind it. Empty if the page has none. Relative to `output/`. The two images it is made from are kept in `output/images/creatures/portrait-sources/`, and it is made again on every run
 

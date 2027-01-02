@@ -6,7 +6,7 @@ import re
 import sys
 import time
 import urllib.parse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Container, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -279,6 +279,14 @@ def download_image(session, image_url, dest: Path):
         dest.write_bytes(resp.content)
         time.sleep(0.1)
     set_dpi(dest)
+
+
+def warn_unused(table: str, keys: Iterable, used: Container):
+    """Warn about entries of a table of exceptions whose key is not among those used: the
+    wiki has changed, and they no longer do anything."""
+    unused = [" / ".join(key) if isinstance(key, tuple) else key for key in keys if key not in used]
+    if unused:
+        logger.warning("%s entries that match nothing: %s", table, ", ".join(sorted(unused)))
 
 
 def write_output(dataset: Dataset, items, generated_on: str):

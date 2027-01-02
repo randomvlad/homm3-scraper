@@ -21,6 +21,7 @@ from homm3_scraper.wiki import (
     image_filename,
     is_sod_only,
     remove_sod_content,
+    warn_unused,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/Secondary_skill"
@@ -124,6 +125,10 @@ def scrape(session, limit=None) -> list[SecondarySkill]:
         DATASET.log_row("PROCESSED", number, name)
         for image_file, image_url in image_urls.items():
             download_image(session, image_url, OUTPUT_DIR / image_file)
+
+    if limit is None:
+        saved = {(skill.name, level.level) for skill in skills for level in skill.levels}
+        warn_unused("DESCRIPTIONS", DESCRIPTIONS, saved)
     return skills
 
 

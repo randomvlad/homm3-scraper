@@ -1,7 +1,6 @@
 """Scrape the HoMM3 heroes from heroes.thelazy.net into output/heroes.json, and download
 the portrait of each hero into output/images/heroes."""
 
-import logging
 import re
 import urllib.parse
 
@@ -21,6 +20,7 @@ from homm3_scraper.wiki import (
     image_filename,
     is_sod_only,
     remove_sod_content,
+    warn_unused,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_heroes"
@@ -37,8 +37,6 @@ TOWN_HEADER_SUFFIX = " Heroes"
 # The card is headed e.g. "Gem the Druid", the class linking to its page.
 CLASS_HEADER = re.compile(r".+ the (.+)")
 GENDERS = ("Male", "Female")
-# Each primary skill is an icon linking to the skill's page, followed by its value.
-PRIMARY_SKILLS = ("Attack", "Defense", "Spell Power", "Knowledge")
 # The movement points follow an empty link to the Movement page.
 MOVEMENT_HREF = "/index.php/Movement"
 # Names of the icons that the specialty, each secondary skill, each stack of the starting
@@ -60,8 +58,6 @@ CERTAIN = re.compile(r"\s*\(100%\)$")
 SPELL_REPLACEMENTS = {
     "Gem": ["Summon Boat or Bless (on maps with no water)"],
 }
-
-logger = logging.getLogger(__name__)
 
 
 def find_box(soup, background: str, page_url):
@@ -134,9 +130,9 @@ def parse_skills(card: Card) -> list[HeroSkill]:
     return skills
 
 
-def parse_movement(card: Card, soup) -> int:
+def parse_movement(card_tag) -> int:
     """The movement points are the last value on the card, after the Movement link."""
-    link = soup.find("a", href=MOVEMENT_HREF)
+    link = card_tag.find("a", href=MOVEMENT_HREF)
     if link is None:
         raise ValueError("no Movement link")
     value = link.find_next("div")
@@ -182,7 +178,7 @@ def parse_hero_page(soup, name: str, url: str) -> tuple[Hero, str]:
         defense=int(card.link_value("Defense")),
         power=int(card.link_value("Spell Power")),
         knowledge=int(card.link_value("Knowledge")),
-        movement=parse_movement(card, card_tag),
+        movement=parse_movement(card_tag),
         specialty=specialty[0],
         skills=parse_skills(card),
         spells=SPELL_REPLACEMENTS.get(name) or card.values_after_icons(SPELL_ICON, "spell"),
@@ -235,9 +231,8 @@ def scrape(session, limit=None) -> list[Hero]:
         DATASET.log_row("PROCESSED", number, name)
         download_image(session, image_url, OUTPUT_DIR / hero.image_file)
 
-    missing = SPELL_REPLACEMENTS.keys() - {hero.name for hero in heroes}
-    if missing and limit is None:
-        logger.warning("Heroes with replaced spells not found: %s", ", ".join(sorted(missing)))
+    if limit is None:
+        warn_unused("SPELL_REPLACEMENTS", SPELL_REPLACEMENTS, {hero.name for hero in heroes})
     return heroes
 
 

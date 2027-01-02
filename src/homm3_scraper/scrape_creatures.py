@@ -34,9 +34,8 @@ from homm3_scraper.wiki import (
 PAGE_URL = f"{BASE_URL}/index.php/List_of_creatures"
 # Lists the maximum growth of the creatures, which PAGE_URL does not have.
 COMPARISON_URL = f"{BASE_URL}/index.php/Comparison_of_All_Creatures"
-# List the adventure map images and the portraits of the creatures, over several pages.
+# Lists the adventure map images of the creatures, over several pages.
 ADVENTURE_MAP_CATEGORY_URL = f"{BASE_URL}/index.php?title=Category:Adventure_Map_Creature_webp"
-PORTRAIT_CATEGORY_URL = f"{BASE_URL}/index.php?title=Category:Creature_portraits"
 # Adventure map images made from map editor screenshots, for creatures the wiki has none
 # for; see scripts/convert_creature_screenshots.py.
 ASSET_IMAGE_DIR = ASSETS_DIR / "creatures"
@@ -50,22 +49,15 @@ COLUMNS = ("Name", "Town", "Lvl", *STAT_COLUMNS, "Cost", "Special")
 # The header is "Max<br>Gr" on COMPARISON_URL.
 GROWTH_MAX_COLUMN = "MaxGr"
 
-# Names of a creature's images, in order of preference. Most creatures have a Horn of the
-# Abyss version of their adventure map image on the wiki, and a few a version for their
-# town. A creature without one (those of Bulwark) gets the image in ASSET_IMAGE_DIR, or
-# else its portrait, whose Horn of the Abyss version is named either way.
+# Names of a creature's adventure map image, in order of preference. Most creatures have a
+# Horn of the Abyss version on the wiki, and a few a version for their town. A creature
+# without one (those of Bulwark) gets the image in ASSET_IMAGE_DIR.
 ADVENTURE_MAP_IMAGES = (
     "{name} (HotA) (adventure map).webp",
     "{name} ({town}) (adventure map).webp",
     "{name} (adventure map).webp",
 )
 ASSET_IMAGE = "{name}_(adventure_map).webp"
-PORTRAIT_IMAGES = (
-    "{name} (HotA) portrait.png",
-    "{name} portrait (HotA).png",
-    "{name} ({town}) portrait.png",
-    "{name} portrait.png",
-)
 
 # A creature's page shows its stats on a card drawn over an image named "Creature-box.png".
 # It can hold several cards, as upgrades share a page. The card's first text is the name of
@@ -187,20 +179,20 @@ def fetch_image_names(session, category_url) -> set[str]:
     return names
 
 
-def find_image(creature: Creature, image_names: set[str], templates) -> str | None:
-    """Return the file name of the first of the creature's images, named after the
-    templates, that is in image_names."""
-    for template in templates:
+def find_image(creature: Creature, image_names: set[str]) -> str | None:
+    """Return the file name of the first of the creature's ADVENTURE_MAP_IMAGES that is in
+    image_names."""
+    for template in ADVENTURE_MAP_IMAGES:
         name = template.format(name=creature.name, town=creature.town)
         if name in image_names:
             return name.replace(" ", "_")
     return None
 
 
-def save_image(session, creature: Creature, adventure_map_images, portraits) -> str | None:
+def save_image(session, creature: Creature, image_names: set[str]) -> str | None:
     """Download or copy the creature's image into IMAGE_DIR. Return its file name, or None
     if there is no image for it."""
-    image_name = find_image(creature, adventure_map_images, ADVENTURE_MAP_IMAGES)
+    image_name = find_image(creature, image_names)
     if image_name:
         download_image(session, image_url(image_name), IMAGE_DIR / image_name)
         return image_name
@@ -216,13 +208,7 @@ def save_image(session, creature: Creature, adventure_map_images, portraits) -> 
         shutil.copyfile(asset, IMAGE_DIR / asset.name)
         return asset.name
 
-    image_name = find_image(creature, portraits, PORTRAIT_IMAGES)
-    if image_name:
-        logger.info("No adventure map image for %s, using its portrait", creature.name)
-        download_image(session, image_url(image_name), IMAGE_DIR / image_name)
-        return image_name
-
-    logger.warning("No adventure map image or portrait found for %s", creature.name)
+    logger.warning("No adventure map image found for %s", creature.name)
     return None
 
 
@@ -275,8 +261,7 @@ def scrape(session, limit=None) -> list[Creature]:
     # Rows without cells are headers.
     rows = [tr for tr in table.find_all("tr") if tr.find("td", recursive=False)][:limit]
     growth_max = fetch_growth_max(session)
-    adventure_map_images = fetch_image_names(session, ADVENTURE_MAP_CATEGORY_URL)
-    portraits = fetch_image_names(session, PORTRAIT_CATEGORY_URL)
+    image_names = fetch_image_names(session, ADVENTURE_MAP_CATEGORY_URL)
 
     PORTRAIT_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -299,7 +284,7 @@ def scrape(session, limit=None) -> list[Creature]:
 
         creatures.append(creature)
         DATASET.log_row("PROCESSED", number, creature.name)
-        image_name = save_image(session, creature, adventure_map_images, portraits)
+        image_name = save_image(session, creature, image_names)
         if image_name:
             gif = webp_to_gif(IMAGE_DIR / image_name)
             creature.image_file = f"{IMAGE_PATH}/{gif.name if gif else image_name}"

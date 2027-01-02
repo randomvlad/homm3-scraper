@@ -16,6 +16,7 @@ from homm3_scraper.wiki import (
     find_cards,
     image_filename,
     remove_sod_content,
+    warn_unused,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/War_Machine"
@@ -148,9 +149,8 @@ def scrape(session, limit=None) -> list[WarMachine]:
         if image_url is not None:
             download_image(session, image_url, OUTPUT_DIR / war_machine.image_file)
 
-    missing = IMAGE_URLS.keys() - {war_machine.name for war_machine in war_machines}
-    if missing and limit is None:
-        logger.warning("War machines not found on the page: %s", ", ".join(sorted(missing)))
+    if limit is None:
+        warn_unused("IMAGE_URLS", IMAGE_URLS, {war_machine.name for war_machine in war_machines})
     return war_machines
 
 

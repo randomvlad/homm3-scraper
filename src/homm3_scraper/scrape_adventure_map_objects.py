@@ -6,11 +6,23 @@ GIF."""
 import logging
 import re
 import urllib.parse
+from collections.abc import Iterable
 from dataclasses import replace
 from pathlib import Path
 
+from homm3_scraper.adventure_map_overrides import (
+    IGNORED,
+    IMAGE_PATH,
+    IMAGE_REPLACEMENTS,
+    NO_VISITING_SCHEME,
+    REMOVED_TEXT,
+    RENAMED,
+    REPLACEMENTS,
+    STILL_IMAGES,
+    WATER_OBJECTS,
+)
 from homm3_scraper.images import webp_to_gif
-from homm3_scraper.models import AdventureMapObject
+from homm3_scraper.models import LAND, SUBTERRANEAN, WATER, AdventureMapObject
 from homm3_scraper.wiki import (
     BASE_URL,
     EDITION_ICONS,
@@ -23,175 +35,24 @@ from homm3_scraper.wiki import (
     image_filename,
     is_sod_only,
     remove_sod_content,
+    warn_unused,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/List_of_adventure_map_objects"
-# Folder of the images, relative to the output directory as in the JSON.
-IMAGE_PATH = "images/adventureMapObjects"
 
 COLUMNS = ("Picture", "Adventure map object", "Visiting scheme")
 
-# Table rows to ignore, by object name on the wiki.
-IGNORED = {
-    "Artifact",
-    "Creature dwelling",
-    "Event",
-    # Superseded by "Hill Fort (New)".
-    "Hill Fort",
-}
-# Object name on the wiki -> name to save.
-RENAMED = {"Hill Fort (New)": "Hill Fort"}
-# Object name -> text to remove from its description. Redundant once the object is split
-# into one object for each environment.
-REMOVED_TEXT = {"Portal Two Way": "Has a special appearance for water terrain."}
 # Suffix the wiki adds to names shared with another page, e.g. "Scholar (Adventure Map)".
 WIKI_SUFFIX = re.compile(r" \(adventure map\)$", re.IGNORECASE)
 # A single row covering all 7 resources, which is expanded into one object for each.
 RESOURCES = "Resources"
 
-LAND, WATER, SUBTERRANEAN = "Land", "Water", "Subterranean"
-# Objects found only on water. Their images are not named after the environment.
-WATER_OBJECTS = {
-    "Altar of Mana",
-    "Beholders' Sanctuary",
-    "Boat",
-    "Buoy",
-    "Derelict Ship",
-    "Flotsam",
-    "Jetsam",
-    "Mermaids",
-    "Observation Tower",
-    "Observatory",
-    "Ocean Bottle",
-    "Sea Barrel",
-    "Sea Chest",
-    "Seafaring Academy",
-    "Shipwreck",
-    "Shipwreck Survivor",
-    "Sirens",
-    "Temple of the Sea",
-    "Vial of Mana",
-    "Whirlpool",
-}
 # Image names marking a variant of an object for another environment, e.g.
 # "School_of_Magic_(water).webp", "Garrison_water.webp", "Red_Two_Way_Sea_Portal.webp" or
 # "Cartographer_(subterranean)_(vs).png". Not "Water_Wheel.webp" or "Subterranean_Gate.webp".
 ENVIRONMENT_IMAGES = {
     WATER: re.compile(r"\(water\)|_water(?=_|$)|_sea_", re.IGNORECASE),
     SUBTERRANEAN: re.compile(r"\(subterranean\)", re.IGNORECASE),
-}
-
-# Objects to save as given here instead of as parsed, by name. Their images must be in
-# the table row.
-REPLACEMENTS = {
-    # Its row covers a cartographer for each environment in a single description.
-    "Cartographer": [
-        AdventureMapObject(
-            name="Cartographer",
-            environment=environment,
-            description=f"Reveal all the {environment.lower()} tiles for a cost of 10,000 Gold.",
-            url=f"{BASE_URL}/index.php/Cartographer",
-            image_files=[f"{IMAGE_PATH}/{image}.webp"],
-            visiting_scheme_image_files=[f"{IMAGE_PATH}/{scheme}.png"],
-        )
-        for environment, image, scheme in [
-            (LAND, "Cartographer", "Cartographer_(vs)"),
-            (WATER, "Cartographer_(water)", "Cartographer_(water)_(HotA)_(vs)"),
-            (SUBTERRANEAN, "Cartographer_(subterranean)", "Cartographer_(subterranean)_(vs)"),
-        ]
-    ],
-}
-
-# Objects whose image is replaced by another one, by name: URL of the image. Their row
-# images show several variants of the object in turn, these an animation of one.
-IMAGE_REPLACEMENTS = {
-    "Crypt": f"{BASE_URL}/images/3/38/Crypt.webp",
-    "Ivory Tower": f"{BASE_URL}/images/f/f0/Ivory_Tower.webp",
-}
-
-# Objects whose images are kept as WebP instead of being converted to GIF, by name or by
-# (name, environment). Most of their images show several variants of the object in turn,
-# e.g. "Black_Tower_3in1.webp", rather than an animation.
-STILL_IMAGES = {
-    "Abandoned Mine",
-    "Black Tower",
-    "Boat",
-    "Border Gate",
-    "Border Guard",
-    ("Cartographer", LAND),
-    ("Cartographer", SUBTERRANEAN),
-    "Churchyard",
-    ("Garrison", LAND),
-    "Hill Fort",
-    "Keymaster's Tent",
-    "Obelisk",
-    ("Pandora's Box", LAND),
-    ("Prison", LAND),
-    "Resource Mercury",
-    "Resource Ore",
-    "Resource Sulfur",
-    "Resource Wood",
-    ("Seer's Hut", LAND),
-    ("Shrine of Magic Gesture", WATER),
-    ("Shrine of Magic Incantation", WATER),
-    ("Shrine of Magic Thought", WATER),
-    "Subterranean Gate",
-    "Town",
-    "Trading Post",
-}
-
-# Objects whose visiting schemes are not saved, by name or by (name, environment). They
-# are 1x1 objects, where it is obvious where to visit them.
-NO_VISITING_SCHEME = {
-    "Airship",
-    "Ancient Lamp",
-    "Black Tower",
-    "Border Guard",
-    "Buoy",
-    "Campfire",
-    "Dragon Fly Hive",
-    "Eye of the Magi",
-    "Flotsam",
-    "Fountain of Fortune",
-    "Garden of Revelation",
-    "Gazebo",
-    "Grave",
-    "Hut of the Magi",
-    "Idol of Fortune",
-    "Jetsam",
-    "Learning Stone",
-    "Lighthouse",
-    "Magic Well",
-    "Monolith One Way Entrance",
-    "Monolith One Way Exit",
-    "Monolith Two Way",
-    "Obelisk",
-    "Ocean Bottle",
-    "Pandora's Box",
-    "Pillar of Fire",
-    "Quest Guard",
-    "Red Tower",
-    "Redwood Observatory",
-    "Scholar",
-    ("School of Magic", LAND),
-    "Sea Barrel",
-    "Sea Chest",
-    ("Seer's Hut", LAND),
-    "Shipwreck Survivor",
-    "Shrine of Magic Gesture",
-    "Shrine of Magic Incantation",
-    "Shrine of Magic Mystery",
-    "Shrine of Magic Thought",
-    "Sign",
-    "Spell Scroll",
-    "Star Axis",
-    "Treasure Chest",
-    "Tree of Knowledge",
-    "Vial of Mana",
-    "Watering Place",
-    "Windmill",
-    "Witch Hut",
-    "Wolf Raider Picket",
 }
 
 ARTIFACT_CLASSES = {
@@ -276,7 +137,7 @@ def parse_row(tr, columns) -> tuple[AdventureMapObject, dict[str, str]]:
 
     # The cell reads "<b><a>name</a>:</b> description".
     link = object_td.select_one("b a[href]")
-    name = link.get_text(strip=True)
+    name = WIKI_SUFFIX.sub("", link.get_text(strip=True))
     if not name:
         raise ValueError("object has no name")
     link.find_parent("b").extract()
@@ -390,6 +251,53 @@ def convert_animations(map_object: AdventureMapObject):
     map_object.image_files = image_files
 
 
+def remove_text(map_object: AdventureMapObject):
+    """Remove the object's REMOVED_TEXT, if any, from its description."""
+    removed = REMOVED_TEXT.get(map_object.name)
+    if removed is None:
+        return
+    if removed not in map_object.description:
+        logger.warning("Text to remove from %s not found: %s", map_object.name, removed)
+    lines = map_object.description.replace(removed, "").split("\n")
+    map_object.description = "\n".join(line for line in lines if line.strip())
+
+
+def apply_overrides(
+    map_object: AdventureMapObject, image_urls: dict[str, str]
+) -> list[AdventureMapObject]:
+    """Turn a parsed object into those to save, one for each environment, applying the
+    exceptions in adventure_map_overrides.py. Adds the URLs of replaced images to
+    image_urls."""
+    map_object.name = RENAMED.get(map_object.name, map_object.name)
+    remove_text(map_object)
+    replace_image(map_object, image_urls)
+    if map_object.name in REPLACEMENTS:
+        map_objects = [replace(item) for item in REPLACEMENTS[map_object.name]]
+    else:
+        map_objects = split_by_environment(map_object)
+    for item in map_objects:
+        if is_listed(item, NO_VISITING_SCHEME):
+            item.visiting_scheme_image_files = []
+    return map_objects
+
+
+def warn_unused_overrides(wiki_names: set[str], map_objects: Iterable[AdventureMapObject]):
+    """Warn about exceptions that match none of the names on the wiki, or of the objects
+    saved, depending on which of them the table is for."""
+    warn_unused("IGNORED", IGNORED, wiki_names)
+    warn_unused("RENAMED", RENAMED, wiki_names)
+
+    saved: set[str | tuple[str, str]] = set()
+    for map_object in map_objects:
+        saved |= {map_object.name, (map_object.name, map_object.environment)}
+    warn_unused("REMOVED_TEXT", REMOVED_TEXT, saved)
+    warn_unused("WATER_OBJECTS", WATER_OBJECTS, saved)
+    warn_unused("REPLACEMENTS", REPLACEMENTS, saved)
+    warn_unused("IMAGE_REPLACEMENTS", IMAGE_REPLACEMENTS, saved)
+    warn_unused("STILL_IMAGES", STILL_IMAGES, saved)
+    warn_unused("NO_VISITING_SCHEME", NO_VISITING_SCHEME, saved)
+
+
 def scrape(session, limit=None) -> list[AdventureMapObject]:
     table, columns = find_table(fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL)
     rows = table.find_all("tr")[1:][:limit]
@@ -397,9 +305,11 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
     # Keyed by name, environment and description: rows that differ only in their images
     # are merged into one object.
     objects: dict[tuple[str, str, str], AdventureMapObject] = {}
+    wiki_names: set[str] = set()
     for number, tr in enumerate(rows, start=1):
         try:
             parsed, image_urls = parse_row(tr, columns)
+            wiki_names.add(parsed.name)
             if parsed.name in IGNORED:
                 DATASET.log_row("IGNORED", number, parsed.name)
                 continue
@@ -412,25 +322,7 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
             continue
 
         for row_object in row_objects:
-            name = WIKI_SUFFIX.sub("", row_object.name)
-            row_object.name = RENAMED.get(name, name)
-            if removed := REMOVED_TEXT.get(row_object.name):
-                if removed not in row_object.description:
-                    logger.warning("Text to remove from %s not found: %s", row_object.name, removed)
-                row_object.description = "\n".join(
-                    line
-                    for line in row_object.description.replace(removed, "").split("\n")
-                    if line.strip()
-                )
-            replace_image(row_object, image_urls)
-            if row_object.name in REPLACEMENTS:
-                env_objects = [replace(item) for item in REPLACEMENTS[row_object.name]]
-            else:
-                env_objects = split_by_environment(row_object)
-
-            for map_object in env_objects:
-                if is_listed(map_object, NO_VISITING_SCHEME):
-                    map_object.visiting_scheme_image_files = []
+            for map_object in apply_overrides(row_object, image_urls):
                 key = (map_object.name, map_object.environment, map_object.description)
                 if key in objects:
                     add_images(objects[key], map_object)
@@ -444,6 +336,8 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
     # Once all rows are merged, as merged objects can gain images.
     for map_object in objects.values():
         convert_animations(map_object)
+    if limit is None:
+        warn_unused_overrides(wiki_names, objects.values())
     return list(objects.values())
 
 

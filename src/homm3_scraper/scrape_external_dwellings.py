@@ -20,6 +20,7 @@ from homm3_scraper.wiki import (
     format_cost,
     image_filename,
     remove_sod_content,
+    warn_unused,
 )
 
 PAGE_URL = f"{BASE_URL}/index.php/Creature_dwelling"
@@ -207,6 +208,7 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
 
     dwellings: list[ExternalDwelling] = []
     corrected: dict[str, ExternalDwelling] = {}
+    ignored: set[tuple[str, str]] = set()
     for number, tr in enumerate(rows, start=1):
         try:
             dwelling, image_url, scheme_url = parse_row(tr, columns)
@@ -214,6 +216,7 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
             DATASET.skip_row(number, f"could not parse it: {exc}")
             continue
         if (dwelling.name, dwelling.town) in IGNORED:
+            ignored.add((dwelling.name, dwelling.town))
             DATASET.log_row("IGNORED", number, f"{dwelling.name} ({dwelling.town})")
             continue
         if dwelling.name in CORRECTIONS:
@@ -224,6 +227,9 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
             dwellings.append(download_images(session, dwelling, image_url, scheme_url))
             DATASET.log_row("PROCESSED", number, dwelling.name)
 
+    if limit is None:
+        warn_unused("IGNORED", IGNORED, ignored)
+        warn_unused("CORRECTIONS", CORRECTIONS, corrected)
     dwellings.extend(corrected.values())
     return dwellings
 
