@@ -135,7 +135,7 @@ def scrape(session, limit=None) -> list[WarMachine]:
         try:
             war_machine = parse_card(card)
         except PARSE_ERRORS as exc:
-            logger.warning("Skipped card #%s, could not parse it: %s", number, exc)
+            DATASET.skip_row(number, f"could not parse its card: {exc}")
             continue
 
         image_url = IMAGE_URLS.get(war_machine.name)

@@ -2,7 +2,6 @@
 output/externalDwellings.json, and download each dwelling's image and visiting scheme
 into output/images/externalDwellings. Animated dwelling images are converted to GIF."""
 
-import logging
 import re
 import urllib.parse
 from dataclasses import replace
@@ -66,8 +65,6 @@ CORRECTIONS = {
         ),
     ]
 }
-
-logger = logging.getLogger(__name__)
 
 
 def lines_with_icons(td) -> list[str]:
@@ -214,7 +211,7 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
         try:
             dwelling, image_url, scheme_url = parse_row(tr, columns)
         except PARSE_ERRORS as exc:
-            logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
+            DATASET.skip_row(number, f"could not parse it: {exc}")
             continue
         if (dwelling.name, dwelling.town) in IGNORED:
             DATASET.log_row("IGNORED", number, f"{dwelling.name} ({dwelling.town})")

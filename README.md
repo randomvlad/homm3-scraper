@@ -33,7 +33,9 @@ uv run homm3-scraper creatures --limit 5            # only the first 5 table row
 
 Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`, `spells`, `war-machines`, `heroes`.
 
-`uv run python -m homm3_scraper` works the same way. If a dataset fails, the others still run, and the command exits with status 1.
+`uv run python -m homm3_scraper` works the same way.
+
+Table rows that cannot be read, or whose page cannot be fetched, are skipped and listed at the end of the run. If a dataset fails, the others still run, and its JSON file is left as it was. Either way, the command exits with status 1.
 
 ## Output
 

@@ -10,7 +10,7 @@ from homm3_scraper.models import SecondarySkill, SkillLevel
 from homm3_scraper.wiki import (
     BASE_URL,
     OUTPUT_DIR,
-    PARSE_ERRORS,
+    PAGE_ERRORS,
     Dataset,
     cell_text,
     download_image,
@@ -106,7 +106,7 @@ def scrape(session, limit=None) -> list[SecondarySkill]:
     for number, tr in enumerate(rows, start=1):
         link = find_text_link(tr)
         if link is None:
-            logger.warning("Skipped row #%s, it has no link", number)
+            DATASET.skip_row(number, "it has no link")
             continue
         name = link.get_text(strip=True)
         if is_sod_only(tr):
@@ -116,8 +116,8 @@ def scrape(session, limit=None) -> list[SecondarySkill]:
         url = urllib.parse.urljoin(BASE_URL, link["href"])
         try:
             levels, image_urls = parse_skill_page(fetch_item_page(session, url), name, url)
-        except PARSE_ERRORS as exc:
-            logger.warning("Skipped row #%s (%s), could not parse %s: %s", number, name, url, exc)
+        except PAGE_ERRORS as exc:
+            DATASET.skip_row(number, f"could not fetch or parse {url}: {exc}", name)
             continue
 
         skills.append(SecondarySkill(name=name, url=url, levels=levels))

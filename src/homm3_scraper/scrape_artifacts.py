@@ -177,7 +177,7 @@ def scrape(session, limit=None) -> list[Artifact]:
         try:
             artifact, image_url = parse_row(tr, columns)
         except PARSE_ERRORS as exc:
-            logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
+            DATASET.skip_row(number, f"could not parse it: {exc}")
             continue
         artifacts.append(artifact)
         DATASET.log_row("PROCESSED", number, artifact.name)

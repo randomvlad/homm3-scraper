@@ -7,12 +7,14 @@ import sys
 import time
 import urllib.parse
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import requests
 from bs4 import BeautifulSoup
+from requests.adapters import HTTPAdapter
+from urllib3.util import Retry
 
 from homm3_scraper.images import set_dpi
 
@@ -30,10 +32,23 @@ SOD_ONLY = "onlysod"
 
 # Seconds to wait before fetching each item's own page, so the wiki does not rate limit the
 # scraper (HTTP 429 Too Many Requests).
-PAGE_DELAY = 1.0
+PAGE_DELAY = 0.5
+
+# Failed requests are retried this many times: on connection errors, timeouts and these HTTP
+# statuses. The first retry is immediate, the next ones wait 4, 8 and 16 seconds, unless the
+# wiki's Retry-After header asks for another wait, of which at most MAX_RETRY_WAIT is kept.
+RETRIES = 4
+RETRY_STATUSES = (429, 500, 502, 503, 504)
+RETRY_BACKOFF = 2
+MAX_RETRY_WAIT = 120
+# An item whose page cannot be fetched is skipped, but after this many in a row the wiki is
+# taken to be down and the dataset fails, which keeps its previous JSON file.
+MAX_FAILED_PAGES = 3
 
 # Errors raised by parsing a table row that does not have the expected structure.
 PARSE_ERRORS = (AttributeError, IndexError, KeyError, TypeError, ValueError)
+# Errors raised by fetching and parsing an item's own page.
+PAGE_ERRORS = (requests.RequestException, *PARSE_ERRORS)
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +73,8 @@ class Dataset:
     # Scrapes the items, downloading their images. Takes the session and the maximum
     # number of table rows to process (None for all).
     scrape: Callable[[requests.Session, int | None], Sequence[Any]]
+    # The table rows that the last scrape skipped because of an error, e.g. "#12 Gem".
+    skipped: list[str] = field(default_factory=list)
 
     @property
     def output_json(self) -> Path:
@@ -71,6 +88,12 @@ class Dataset:
         """Log what was done with a table row, e.g. "PROCESSED" or "IGNORED"."""
         logger.info("%s [%s: %s #%s] %s", self.log_emoji, self.log_tag, action, number, name)
 
+    def skip_row(self, number: int, reason: str, name: str = ""):
+        """Report a table row that is left out because of an error."""
+        row = f"#{number} {name}".strip()
+        logger.warning("Skipped row %s: %s", row, reason)
+        self.skipped.append(row)
+
 
 def format_kb(size: int) -> str:
     return f"{size / 1024:,.1f} KB"
@@ -78,16 +101,18 @@ def format_kb(size: int) -> str:
 
 def summarize(dataset: Dataset, items) -> str:
     """Describe the written JSON file and the images its items reference, e.g.
-    "🏺 [SUMMARY] artifacts.json: 156 items (98.2 KB); Images: 156 (310.5 KB)".
+    "🏺 [SUMMARY] artifacts.json: 156 items (98.2 KB); Images: 156 (310.5 KB)",
+    followed by e.g. "; Skipped rows: 2" if there are any.
 
     Images count once each, and only if they are on disk: a failed download is left out.
     """
     image_paths = {OUTPUT_DIR / image for item in items for image in item.all_image_files()}
     image_sizes = [path.stat().st_size for path in image_paths if path.is_file()]
+    skipped = f"; Skipped rows: {len(dataset.skipped)}" if dataset.skipped else ""
     return (
         f"{dataset.log_emoji} [SUMMARY] {dataset.output_json.name}: "
         f"{len(items)} items ({format_kb(dataset.output_json.stat().st_size)}); "
-        f"Images: {len(image_sizes)} ({format_kb(sum(image_sizes))})"
+        f"Images: {len(image_sizes)} ({format_kb(sum(image_sizes))}){skipped}"
     )
 
 
@@ -99,16 +124,58 @@ def configure_logging():
     )
 
 
+class LoggedRetry(Retry):
+    """Logs retries after an HTTP error status, as urllib3 logs only those after connection
+    errors: a wait would look like the scraper hangs."""
+
+    def sleep(self, response=None):
+        if response is not None:
+            logger.warning("HTTP %s from %s, retrying", response.status, self.history[-1].url)
+        super().sleep(response)
+
+
+class WikiUnavailableError(Exception):
+    """Too many pages in a row could not be fetched."""
+
+
+class WikiSession(requests.Session):
+    """A session that retries failed requests. Once out of retries, it raises the connection
+    error, or returns the response with the error status."""
+
+    def __init__(self):
+        super().__init__()
+        # Item pages in a row that could not be fetched.
+        self.failed_pages = 0
+        retry = LoggedRetry(
+            total=RETRIES,
+            status_forcelist=RETRY_STATUSES,
+            backoff_factor=RETRY_BACKOFF,
+            retry_after_max=MAX_RETRY_WAIT,
+            raise_on_status=False,
+        )
+        self.mount("https://", HTTPAdapter(max_retries=retry))
+
+
 def fetch_soup(session, url) -> BeautifulSoup:
     resp = session.get(url, headers={"User-Agent": USER_AGENT}, timeout=30)
     resp.raise_for_status()
     return BeautifulSoup(resp.text, "html.parser")
 
 
-def fetch_item_page(session, url) -> BeautifulSoup:
-    """Fetch the page of a single item, after a delay, as there is one for each item."""
+def fetch_item_page(session: WikiSession, url) -> BeautifulSoup:
+    """Fetch the page of a single item, after a delay, as there is one for each item. Raise
+    WikiUnavailableError instead of the request's error after MAX_FAILED_PAGES in a row."""
     time.sleep(PAGE_DELAY)
-    return fetch_soup(session, url)
+    try:
+        soup = fetch_soup(session, url)
+    except requests.RequestException as exc:
+        session.failed_pages += 1
+        if session.failed_pages < MAX_FAILED_PAGES:
+            raise
+        session.failed_pages = 0
+        raise WikiUnavailableError(f"{MAX_FAILED_PAGES} pages in a row failed: {exc}") from exc
+    session.failed_pages = 0
+    return soup
 
 
 def image_filename(url: str) -> str:

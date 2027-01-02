@@ -9,7 +9,7 @@ from homm3_scraper.models import Hero, HeroSkill
 from homm3_scraper.wiki import (
     BASE_URL,
     OUTPUT_DIR,
-    PARSE_ERRORS,
+    PAGE_ERRORS,
     Dataset,
     cell_text,
     download_image,
@@ -216,7 +216,7 @@ def scrape(session, limit=None) -> list[Hero]:
         remove_sod_content(tr)
         link = find_text_link(tr.find("td"))
         if link is None:
-            logger.warning("Skipped row #%s, it has no link", number)
+            DATASET.skip_row(number, "it has no link")
             continue
         name = link.get_text(strip=True)
         if sod_only:
@@ -226,8 +226,8 @@ def scrape(session, limit=None) -> list[Hero]:
         url = urllib.parse.urljoin(BASE_URL, link["href"])
         try:
             hero, image_url = parse_hero_page(fetch_item_page(session, url), name, url)
-        except PARSE_ERRORS as exc:
-            logger.warning("Skipped row #%s (%s), could not parse %s: %s", number, name, url, exc)
+        except PAGE_ERRORS as exc:
+            DATASET.skip_row(number, f"could not fetch or parse {url}: {exc}", name)
             continue
 
         hero.image_file = f"{IMAGE_PATH}/{image_filename(image_url)}"

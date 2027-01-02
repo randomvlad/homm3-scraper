@@ -408,7 +408,7 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
                 continue
             row_objects = expand_resources(parsed) if parsed.name == RESOURCES else [parsed]
         except PARSE_ERRORS as exc:
-            logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
+            DATASET.skip_row(number, f"could not parse it: {exc}")
             continue
 
         for row_object in row_objects:

@@ -5,8 +5,6 @@ import argparse
 import logging
 from datetime import UTC, datetime
 
-import requests
-
 from homm3_scraper import (
     scrape_adventure_map_objects,
     scrape_artifacts,
@@ -17,7 +15,7 @@ from homm3_scraper import (
     scrape_spells,
     scrape_war_machines,
 )
-from homm3_scraper.wiki import Dataset, configure_logging, summarize, write_output
+from homm3_scraper.wiki import Dataset, WikiSession, configure_logging, summarize, write_output
 
 ALL = "all"
 DATASETS = {
@@ -71,6 +69,7 @@ def run(dataset: Dataset, session, limit) -> str:
     """Scrape the dataset and write its JSON file. Return its summary line."""
     generated_on = datetime.now(UTC).isoformat(timespec="seconds")
     dataset.image_dir.mkdir(parents=True, exist_ok=True)
+    dataset.skipped.clear()
     items = dataset.scrape(session, limit)
     write_output(dataset, items, generated_on)
     return summarize(dataset, items)
@@ -78,13 +77,13 @@ def run(dataset: Dataset, session, limit) -> str:
 
 def main(argv=None) -> int:
     """Scrape the datasets named on the command line. Return the exit code: 1 if any
-    dataset failed, else 0."""
+    dataset failed or had rows skipped, else 0."""
     args = parse_args(argv)
     configure_logging()
 
     summaries = []
     failed = []
-    session = requests.Session()
+    session = WikiSession()
     for dataset in args.datasets:
         logger.info("Scraping %s", dataset.label)
         try:
@@ -95,7 +94,11 @@ def main(argv=None) -> int:
 
     for summary in summaries:
         logger.info(summary)
+    incomplete = [
+        dataset for dataset in args.datasets if dataset.skipped and dataset.name not in failed
+    ]
+    for dataset in incomplete:
+        logger.error("Skipped rows of %s: %s", dataset.label, ", ".join(dataset.skipped))
     if failed:
         logger.error("Failed datasets: %s", ", ".join(failed))
-        return 1
-    return 0
+    return 1 if failed or incomplete else 0

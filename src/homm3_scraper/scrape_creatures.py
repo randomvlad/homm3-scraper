@@ -8,8 +8,6 @@ import re
 import shutil
 import urllib.parse
 
-import requests
-
 from homm3_scraper.images import merge_images, webp_to_gif
 from homm3_scraper.models import Creature
 from homm3_scraper.wiki import (
@@ -17,6 +15,7 @@ from homm3_scraper.wiki import (
     BASE_URL,
     EDITION_ICONS,
     OUTPUT_DIR,
+    PAGE_ERRORS,
     PARSE_ERRORS,
     Dataset,
     cell_text,
@@ -254,7 +253,7 @@ def save_portrait(session, creature: Creature) -> str | None:
         images = [
             find_card_image(card, pattern) for pattern in (PORTRAIT_BACKGROUND_ICON, PORTRAIT_ICON)
         ]
-    except (requests.RequestException, *PARSE_ERRORS) as exc:
+    except PAGE_ERRORS as exc:
         logger.warning("No portrait for %s, from %s: %s", creature.name, creature.url, exc)
         return None
 
@@ -291,7 +290,7 @@ def scrape(session, limit=None) -> list[Creature]:
         try:
             creature = parse_row(tr, columns)
         except PARSE_ERRORS as exc:
-            logger.warning("Skipped row #%s, could not parse it: %s", number, exc)
+            DATASET.skip_row(number, f"could not parse it: {exc}")
             continue
 
         creature.growth_max = growth_max.get(creature.url)

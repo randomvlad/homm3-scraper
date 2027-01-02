@@ -1,14 +1,13 @@
 """Scrape the HoMM3 spells from heroes.thelazy.net into output/spells.json, and download
 the image of each spell into output/images/spells."""
 
-import logging
 import urllib.parse
 
 from homm3_scraper.models import Spell, SpellEffect
 from homm3_scraper.wiki import (
     BASE_URL,
     OUTPUT_DIR,
-    PARSE_ERRORS,
+    PAGE_ERRORS,
     Dataset,
     cell_text,
     download_image,
@@ -46,8 +45,6 @@ COST = "Cost"
 DURATION = "Duration"
 # Effect levels, each the header of a row of the spell's table, e.g. "Basic Effect".
 EFFECT_LEVELS = ("Basic", "Advanced", "Expert")
-
-logger = logging.getLogger(__name__)
 
 
 def parse_school(td) -> str:
@@ -129,7 +126,7 @@ def scrape(session, limit=None) -> list[Spell]:
         name_td, school_td = tr.find_all("td", recursive=False)[:2]
         link = find_text_link(name_td)
         if link is None:
-            logger.warning("Skipped row #%s, it has no link", number)
+            DATASET.skip_row(number, "it has no link")
             continue
         name = link.get_text(strip=True)
         if is_sod_only(tr):
@@ -140,8 +137,8 @@ def scrape(session, limit=None) -> list[Spell]:
         try:
             school = parse_school(school_td)
             stats, effects, image_url = parse_spell_page(fetch_item_page(session, url), name, url)
-        except PARSE_ERRORS as exc:
-            logger.warning("Skipped row #%s (%s), could not parse %s: %s", number, name, url, exc)
+        except PAGE_ERRORS as exc:
+            DATASET.skip_row(number, f"could not fetch or parse {url}: {exc}", name)
             continue
 
         image_file = f"{IMAGE_PATH}/{image_filename(image_url)}"
