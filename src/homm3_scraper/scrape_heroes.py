@@ -7,7 +7,6 @@ import urllib.parse
 from homm3_scraper.models import Hero, HeroSkill
 from homm3_scraper.wiki import (
     BASE_URL,
-    OUTPUT_DIR,
     PAGE_ERRORS,
     Dataset,
     cell_text,
@@ -16,6 +15,7 @@ from homm3_scraper.wiki import (
     fetch_soup,
     find_cards,
     find_text_link,
+    format_ranges,
     icon_name,
     image_filename,
     is_sod_only,
@@ -183,7 +183,8 @@ def parse_hero_page(soup, name: str, url: str) -> tuple[Hero, str]:
         skills=parse_skills(card),
         spells=SPELL_REPLACEMENTS.get(name) or card.values_after_icons(SPELL_ICON, "spell"),
         starter_army=[
-            CERTAIN.sub("", stack) for stack in card.values_after_icons(ARMY_ICON, "army")
+            format_ranges(CERTAIN.sub("", stack))
+            for stack in card.values_after_icons(ARMY_ICON, "army")
         ],
         url=url,
     )
@@ -202,7 +203,7 @@ def list_rows(soup):
             yield tr
 
 
-def scrape(session, limit=None) -> list[Hero]:
+def scrape(session, output_dir, limit=None) -> list[Hero]:
     rows = list(list_rows(fetch_soup(session, PAGE_URL)))[:limit]
 
     heroes: list[Hero] = []
@@ -229,7 +230,7 @@ def scrape(session, limit=None) -> list[Hero]:
         hero.image_file = f"{IMAGE_PATH}/{image_filename(image_url)}"
         heroes.append(hero)
         DATASET.log_row("PROCESSED", number, name)
-        download_image(session, image_url, OUTPUT_DIR / hero.image_file)
+        download_image(session, image_url, output_dir / hero.image_file)
 
     if limit is None:
         warn_unused("SPELL_REPLACEMENTS", SPELL_REPLACEMENTS, {hero.name for hero in heroes})

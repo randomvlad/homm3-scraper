@@ -8,6 +8,7 @@ import time
 import urllib.parse
 from collections.abc import Callable, Container, Iterable, Sequence
 from dataclasses import dataclass, field
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -19,10 +20,15 @@ from urllib3.util import Retry
 from homm3_scraper.images import set_dpi
 
 BASE_URL = "https://heroes.thelazy.net"
-OUTPUT_DIR = Path(__file__).resolve().parents[2] / "output"
+# The repository, unless the package is installed elsewhere, outside of it.
+ROOT = Path(__file__).resolve().parents[2]
+# Where the output goes by default: in the repository, or else in the current folder.
+OUTPUT_DIR = (ROOT if (ROOT / "pyproject.toml").is_file() else Path.cwd()) / "output"
 # Images made by hand for items the wiki has none for.
-ASSETS_DIR = Path(__file__).resolve().parents[2] / "assets"
-USER_AGENT = "homm3-scraper/1.0 (https://heroes.thelazy.net research script)"
+ASSETS_DIR = ROOT / "assets"
+USER_AGENT = (
+    f"homm3-scraper/{version('homm3-scraper')} (https://heroes.thelazy.net research script)"
+)
 
 # Icons marking which edition a stat or text applies to.
 EDITION_ICONS = {"Horn of the Abyss", "The Shadow of Death"}
@@ -55,7 +61,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
 class Dataset:
-    """A scraped dataset, written to output/<json_key>.json."""
+    """A scraped dataset, written to <json_key>.json in the output directory."""
 
     # Name on the command line, e.g. "external-dwellings".
     name: str
@@ -70,19 +76,15 @@ class Dataset:
     # "🏺 [ARTIFACT: PROCESSED #1] Centaur's Axe".
     log_emoji: str
     log_tag: str
-    # Scrapes the items, downloading their images. Takes the session and the maximum
-    # number of table rows to process (None for all).
-    scrape: Callable[[requests.Session, int | None], Sequence[Any]]
+    # Scrapes the items, downloading their images. Takes the session, the output directory
+    # and the maximum number of table rows to process (None for all).
+    scrape: Callable[[requests.Session, Path, int | None], Sequence[Any]]
     # The table rows that the last scrape skipped because of an error, e.g. "#12 Gem".
     skipped: list[str] = field(default_factory=list)
 
     @property
-    def output_json(self) -> Path:
-        return OUTPUT_DIR / f"{self.json_key}.json"
-
-    @property
-    def image_dir(self) -> Path:
-        return OUTPUT_DIR / self.image_path
+    def json_name(self) -> str:
+        return f"{self.json_key}.json"
 
     def log_row(self, action: str, number: int, name: str):
         """Log what was done with a table row, e.g. "PROCESSED" or "IGNORED"."""
@@ -99,19 +101,19 @@ def format_kb(size: int) -> str:
     return f"{size / 1024:,.1f} KB"
 
 
-def summarize(dataset: Dataset, items) -> str:
+def summarize(dataset: Dataset, items, output_dir: Path) -> str:
     """Describe the written JSON file and the images its items reference, e.g.
     "🏺 [SUMMARY] artifacts.json: 156 items (98.2 KB); Images: 156 (310.5 KB)",
     followed by e.g. "; Skipped rows: 2" if there are any.
 
     Images count once each, and only if they are on disk: a failed download is left out.
     """
-    image_paths = {OUTPUT_DIR / image for item in items for image in item.all_image_files()}
+    image_paths = {output_dir / image for item in items for image in item.all_image_files()}
     image_sizes = [path.stat().st_size for path in image_paths if path.is_file()]
     skipped = f"; Skipped rows: {len(dataset.skipped)}" if dataset.skipped else ""
     return (
-        f"{dataset.log_emoji} [SUMMARY] {dataset.output_json.name}: "
-        f"{len(items)} items ({format_kb(dataset.output_json.stat().st_size)}); "
+        f"{dataset.log_emoji} [SUMMARY] {dataset.json_name}: "
+        f"{len(items)} items ({format_kb((output_dir / dataset.json_name).stat().st_size)}); "
         f"Images: {len(image_sizes)} ({format_kb(sum(image_sizes))}){skipped}"
     )
 
@@ -265,6 +267,12 @@ def cell_text(tag) -> str:
     return "\n".join(line for line in lines if line)
 
 
+def format_ranges(text: str) -> str:
+    """Write number ranges with an en dash, as the wiki mostly does, e.g. "4-7" -> "4–7". Left
+    as they are: lists of numbers such as "500-1000-1500"."""
+    return re.sub(r"(?<![\d-])(\d+)-(\d+)(?![\d-])", r"\1–\2", text)
+
+
 def download_image(session, image_url, dest: Path):
     """Download an image to dest, unless it already exists, and set its resolution to 72 DPI.
     The resolution is set on an existing image too, so a run fixes earlier downloads.
@@ -289,7 +297,8 @@ def warn_unused(table: str, keys: Iterable, used: Container):
         logger.warning("%s entries that match nothing: %s", table, ", ".join(sorted(unused)))
 
 
-def write_output(dataset: Dataset, items, generated_on: str):
+def write_output(dataset: Dataset, items, generated_on: str, output_dir: Path):
+    json_file = output_dir / dataset.json_name
     output = {
         dataset.json_key: {
             "generatedOn": generated_on,
@@ -297,9 +306,9 @@ def write_output(dataset: Dataset, items, generated_on: str):
             "items": [item.to_dict() for item in items],
         }
     }
-    dataset.output_json.write_text(
+    json_file.write_text(
         json.dumps(output, indent=2, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
-    logger.info("Wrote %d %s to %s", len(items), dataset.label, dataset.output_json)
-    logger.info("Images saved under %s", dataset.image_dir)
+    logger.info("Wrote %d %s to %s", len(items), dataset.label, json_file)
+    logger.info("Images saved under %s", output_dir / dataset.image_path)

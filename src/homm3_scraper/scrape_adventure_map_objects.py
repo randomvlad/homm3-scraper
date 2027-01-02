@@ -26,12 +26,12 @@ from homm3_scraper.models import LAND, SUBTERRANEAN, WATER, AdventureMapObject
 from homm3_scraper.wiki import (
     BASE_URL,
     EDITION_ICONS,
-    OUTPUT_DIR,
     PARSE_ERRORS,
     Dataset,
     download_image,
     fetch_soup,
     find_table,
+    format_ranges,
     image_filename,
     is_sod_only,
     remove_sod_content,
@@ -115,6 +115,7 @@ def parse_description(td) -> str:
     lines = (re.sub(r"\s+", " ", line).strip() for line in text.split("\n"))
     text = "\n".join(line for line in lines if line)
 
+    text = format_ranges(text)
     for old, new in ARTIFACT_CLASSES.items():
         text = text.replace(old, new)
 
@@ -155,7 +156,7 @@ def parse_row(tr, columns) -> tuple[AdventureMapObject, dict[str, str]]:
 def expand_resources(resources: AdventureMapObject) -> list[AdventureMapObject]:
     """Split the "Resources" object into one object for each resource.
 
-    Its description has lines such as "5-10 Wood or Ore;", and ends with a sentence
+    Its description has lines such as "5–10 Wood or Ore;", and ends with a sentence
     that applies to all resources.
     """
     *lines, ending = resources.description.split("\n")
@@ -166,7 +167,7 @@ def expand_resources(resources: AdventureMapObject) -> list[AdventureMapObject]:
         amounts = [
             match[1]
             for line in lines
-            if (match := re.match(r"(\d+-\d+) ", line)) and re.search(rf"\b{resource}\b", line)
+            if (match := re.match(r"(\d+–\d+) ", line)) and re.search(rf"\b{resource}\b", line)
         ]
         if len(amounts) != 1:
             raise ValueError(f"could not find the amount of {resource}")
@@ -234,20 +235,22 @@ def add_images(target: AdventureMapObject, other: AdventureMapObject):
     )
 
 
-def download_images(session, map_object: AdventureMapObject, image_urls: dict[str, str]):
+def download_images(
+    session, output_dir, map_object: AdventureMapObject, image_urls: dict[str, str]
+):
     for image_file in map_object.image_files + map_object.visiting_scheme_image_files:
-        download_image(session, image_urls[image_file], OUTPUT_DIR / image_file)
+        download_image(session, image_urls[image_file], output_dir / image_file)
 
 
-def convert_animations(map_object: AdventureMapObject):
+def convert_animations(output_dir, map_object: AdventureMapObject):
     """Point the object's animated images to GIFs converted from them, unless it is in
     STILL_IMAGES."""
     if is_listed(map_object, STILL_IMAGES):
         return
     image_files = []
     for image_file in map_object.image_files:
-        gif = webp_to_gif(OUTPUT_DIR / image_file)
-        image_files.append(gif.relative_to(OUTPUT_DIR).as_posix() if gif else image_file)
+        gif = webp_to_gif(output_dir / image_file)
+        image_files.append(gif.relative_to(output_dir).as_posix() if gif else image_file)
     map_object.image_files = image_files
 
 
@@ -298,7 +301,7 @@ def warn_unused_overrides(wiki_names: set[str], map_objects: Iterable[AdventureM
     warn_unused("NO_VISITING_SCHEME", NO_VISITING_SCHEME, saved)
 
 
-def scrape(session, limit=None) -> list[AdventureMapObject]:
+def scrape(session, output_dir, limit=None) -> list[AdventureMapObject]:
     table, columns = find_table(fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL)
     rows = table.find_all("tr")[1:][:limit]
 
@@ -331,11 +334,11 @@ def scrape(session, limit=None) -> list[AdventureMapObject]:
                     objects[key] = map_object
                     action = "PROCESSED"
                 DATASET.log_row(action, number, f"{map_object.name} ({map_object.environment})")
-                download_images(session, map_object, image_urls)
+                download_images(session, output_dir, map_object, image_urls)
 
     # Once all rows are merged, as merged objects can gain images.
     for map_object in objects.values():
-        convert_animations(map_object)
+        convert_animations(output_dir, map_object)
     if limit is None:
         warn_unused_overrides(wiki_names, objects.values())
     return list(objects.values())

@@ -28,7 +28,9 @@ uv sync
 uv run homm3-scraper                                # all datasets
 uv run homm3-scraper artifacts                      # one dataset
 uv run homm3-scraper artifacts external-dwellings   # several
-uv run homm3-scraper creatures --limit 5            # only the first 5 table rows, for a quick test
+
+# A quick test: only the first 5 table rows, written elsewhere to keep the full data in output/
+uv run homm3-scraper creatures --limit 5 --output-dir /tmp/homm3
 ```
 
 Datasets: `all` (the default), `artifacts`, `external-dwellings`, `adventure-map-objects`, `creatures`, `secondary-skills`, `spells`, `war-machines`, `heroes`.
@@ -39,9 +41,9 @@ Table rows that cannot be read, or whose page cannot be fetched, are skipped and
 
 ## Output
 
-Results are written to `output/`, which is git-ignored: a JSON file for each dataset, and its images in a folder of the same name, e.g. `output/spells.json` and `output/images/spells/`. See [Data format](docs/data-format.md) for the fields of each dataset.
+Results are written to `output/`, which is git-ignored, or to the folder given with `--output-dir`: a JSON file for each dataset, and its images in a folder of the same name, e.g. `output/spells.json` and `output/images/spells/`. See [Data format](docs/data-format.md) for the fields of each dataset.
 
-- **JSON** files are overwritten on each run, also with `--limit`: scrape the full dataset again before deploying it.
+- **JSON** files are overwritten on each run, also with `--limit`: unless it wrote to another folder, scrape the full dataset again before deploying it.
 - **Images** that already exist are not downloaded again, so delete them to force a refresh.
 - **PNG images** are set to 72 DPI, their EXIF removed, as some on the wiki have a high DPI that makes macOS (and the Alfred workflow) show them smaller. This applies to images already downloaded too. WebP and GIF images carry no DPI.
 

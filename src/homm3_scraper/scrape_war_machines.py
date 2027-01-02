@@ -7,7 +7,6 @@ import re
 from homm3_scraper.models import WarMachine
 from homm3_scraper.wiki import (
     BASE_URL,
-    OUTPUT_DIR,
     PARSE_ERRORS,
     Dataset,
     cell_text,
@@ -122,7 +121,7 @@ def parse_card(card) -> WarMachine:
     )
 
 
-def scrape(session, limit=None) -> list[WarMachine]:
+def scrape(session, output_dir, limit=None) -> list[WarMachine]:
     soup = fetch_soup(session, PAGE_URL)
     # Content that differs between editions, on the cards and in the damage footnotes, is
     # given for both; keep Horn of the Abyss.
@@ -147,7 +146,7 @@ def scrape(session, limit=None) -> list[WarMachine]:
         war_machines.append(war_machine)
         DATASET.log_row("PROCESSED", number, war_machine.name)
         if image_url is not None:
-            download_image(session, image_url, OUTPUT_DIR / war_machine.image_file)
+            download_image(session, image_url, output_dir / war_machine.image_file)
 
     if limit is None:
         warn_unused("IMAGE_URLS", IMAGE_URLS, {war_machine.name for war_machine in war_machines})

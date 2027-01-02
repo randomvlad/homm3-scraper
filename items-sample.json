@@ -114,7 +114,7 @@
       {
         "name": "Abandoned Mine",
         "environment": "Land",
-        "description": "Guarded by 100-245 Troglodytes. After being released works as a random mine (except Sawmill). Up to 7 stacks of units can be left inside of it. Combat taking place in Abandoned Mine will always use subterranean terrain with all native terrain bonuses.",
+        "description": "Guarded by 100–245 Troglodytes. After being released works as a random mine (except Sawmill). Up to 7 stacks of units can be left inside of it. Combat taking place in Abandoned Mine will always use subterranean terrain with all native terrain bonuses.",
         "url": "https://heroes.thelazy.net/index.php/Abandoned_Mine",
         "imageFiles": [
           "images/adventureMapObjects/Abandoned_Mine_9in1.webp"
@@ -172,7 +172,7 @@
       {
         "name": "Resource Wood",
         "environment": "Land",
-        "description": "Gives 5-10 Wood. Disappears after being visited.",
+        "description": "Gives 5–10 Wood. Disappears after being visited.",
         "url": "https://heroes.thelazy.net/index.php/Resources",
         "imageFiles": [
           "images/adventureMapObjects/Resource_wood.webp"

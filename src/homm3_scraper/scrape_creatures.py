@@ -14,7 +14,6 @@ from homm3_scraper.wiki import (
     ASSETS_DIR,
     BASE_URL,
     EDITION_ICONS,
-    OUTPUT_DIR,
     PAGE_ERRORS,
     PARSE_ERRORS,
     Dataset,
@@ -41,7 +40,6 @@ ADVENTURE_MAP_CATEGORY_URL = f"{BASE_URL}/index.php?title=Category:Adventure_Map
 ASSET_IMAGE_DIR = ASSETS_DIR / "creatures"
 # Folder of the images, relative to the output directory as in the JSON.
 IMAGE_PATH = "images/creatures"
-IMAGE_DIR = OUTPUT_DIR / IMAGE_PATH
 
 STAT_COLUMNS = ("Att", "Def", "Dmg-", "Dmg+", "HP", "Spd", "Grw")
 # The column after "Cost" has no header: it holds the cost in resources other than gold.
@@ -66,8 +64,9 @@ ASSET_IMAGE = "{name}_(adventure_map).webp"
 CARD_BACKGROUND = "Creature-box"
 PORTRAIT_ICON = re.compile(r"Creature_")
 PORTRAIT_BACKGROUND_ICON = re.compile(r"CreatureBackground_")
-# The images that portraits are made from. Only the merged portraits are in the JSON.
-PORTRAIT_SOURCE_DIR = IMAGE_DIR / "portrait-sources"
+# Subfolder of the images that portraits are made from. Only the merged portraits are in the
+# JSON.
+PORTRAIT_SOURCE_DIR = "portrait-sources"
 PORTRAIT_IMAGE = "{name}_(portrait).png"
 
 logger = logging.getLogger(__name__)
@@ -189,12 +188,12 @@ def find_image(creature: Creature, image_names: set[str]) -> str | None:
     return None
 
 
-def save_image(session, creature: Creature, image_names: set[str]) -> str | None:
-    """Download or copy the creature's image into IMAGE_DIR. Return its file name, or None
+def save_image(session, image_dir, creature: Creature, image_names: set[str]) -> str | None:
+    """Download or copy the creature's image into image_dir. Return its file name, or None
     if there is no image for it."""
     image_name = find_image(creature, image_names)
     if image_name:
-        download_image(session, image_url(image_name), IMAGE_DIR / image_name)
+        download_image(session, image_url(image_name), image_dir / image_name)
         return image_name
 
     asset = ASSET_IMAGE_DIR / ASSET_IMAGE.format(name=creature.name.replace(" ", "_"))
@@ -205,7 +204,7 @@ def save_image(session, creature: Creature, image_names: set[str]) -> str | None
             asset.relative_to(ASSETS_DIR.parent),
         )
         # Copied on every run, as the asset may have been made again.
-        shutil.copyfile(asset, IMAGE_DIR / asset.name)
+        shutil.copyfile(asset, image_dir / asset.name)
         return asset.name
 
     logger.warning("No adventure map image found for %s", creature.name)
@@ -228,9 +227,9 @@ def find_card_image(card, pattern: re.Pattern):
     raise ValueError(f"no image named {pattern.pattern}")
 
 
-def save_portrait(session, creature: Creature) -> str | None:
+def save_portrait(session, image_dir, creature: Creature) -> str | None:
     """Download the portrait on the creature's page and its background, and merge them into
-    IMAGE_DIR. Return the file name, or None if that failed (logged)."""
+    image_dir. Return the file name, or None if that failed (logged)."""
     try:
         soup = fetch_item_page(session, creature.url)
         # Images are given for both editions; keep Horn of the Abyss.
@@ -245,16 +244,16 @@ def save_portrait(session, creature: Creature) -> str | None:
 
     sources = []
     for img in images:
-        source = PORTRAIT_SOURCE_DIR / icon_name(img)
+        source = image_dir / PORTRAIT_SOURCE_DIR / icon_name(img)
         download_image(session, urllib.parse.urljoin(BASE_URL, img["src"]), source)
         sources.append(source)
 
     image_name = PORTRAIT_IMAGE.format(name=creature.name.replace(" ", "_"))
     # Merged on every run, so that it follows changes to the sources.
-    return image_name if merge_images(*sources, IMAGE_DIR / image_name) else None
+    return image_name if merge_images(*sources, image_dir / image_name) else None
 
 
-def scrape(session, limit=None) -> list[Creature]:
+def scrape(session, output_dir, limit=None) -> list[Creature]:
     table, columns = find_table(
         fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL, selector="table.sortable"
     )
@@ -263,7 +262,8 @@ def scrape(session, limit=None) -> list[Creature]:
     growth_max = fetch_growth_max(session)
     image_names = fetch_image_names(session, ADVENTURE_MAP_CATEGORY_URL)
 
-    PORTRAIT_SOURCE_DIR.mkdir(parents=True, exist_ok=True)
+    image_dir = output_dir / IMAGE_PATH
+    (image_dir / PORTRAIT_SOURCE_DIR).mkdir(parents=True, exist_ok=True)
 
     creatures: list[Creature] = []
     for number, tr in enumerate(rows, start=1):
@@ -284,11 +284,11 @@ def scrape(session, limit=None) -> list[Creature]:
 
         creatures.append(creature)
         DATASET.log_row("PROCESSED", number, creature.name)
-        image_name = save_image(session, creature, image_names)
+        image_name = save_image(session, image_dir, creature, image_names)
         if image_name:
-            gif = webp_to_gif(IMAGE_DIR / image_name)
+            gif = webp_to_gif(image_dir / image_name)
             creature.image_file = f"{IMAGE_PATH}/{gif.name if gif else image_name}"
-        portrait_name = save_portrait(session, creature)
+        portrait_name = save_portrait(session, image_dir, creature)
         if portrait_name:
             creature.portrait_image_file = f"{IMAGE_PATH}/{portrait_name}"
     return creatures

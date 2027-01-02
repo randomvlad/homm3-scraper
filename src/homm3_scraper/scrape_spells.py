@@ -6,7 +6,6 @@ import urllib.parse
 from homm3_scraper.models import Spell, SpellEffect
 from homm3_scraper.wiki import (
     BASE_URL,
-    OUTPUT_DIR,
     PAGE_ERRORS,
     Dataset,
     cell_text,
@@ -118,7 +117,7 @@ def list_rows(soup):
                 yield spell_type, tr
 
 
-def scrape(session, limit=None) -> list[Spell]:
+def scrape(session, output_dir, limit=None) -> list[Spell]:
     rows = list(list_rows(fetch_soup(session, PAGE_URL)))[:limit]
 
     spells: list[Spell] = []
@@ -156,7 +155,7 @@ def scrape(session, limit=None) -> list[Spell]:
             )
         )
         DATASET.log_row("PROCESSED", number, name)
-        download_image(session, image_url, OUTPUT_DIR / image_file)
+        download_image(session, image_url, output_dir / image_file)
     return spells
 
 

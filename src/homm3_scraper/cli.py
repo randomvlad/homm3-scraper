@@ -1,9 +1,10 @@
-"""Scrape Heroes of Might and Magic III data from heroes.thelazy.net into output/, along
+"""Scrape Heroes of Might and Magic III data from heroes.thelazy.net into JSON files, along
 with the matching images."""
 
 import argparse
 import logging
 from datetime import UTC, datetime
+from pathlib import Path
 
 from homm3_scraper import (
     scrape_adventure_map_objects,
@@ -15,7 +16,14 @@ from homm3_scraper import (
     scrape_spells,
     scrape_war_machines,
 )
-from homm3_scraper.wiki import Dataset, WikiSession, configure_logging, summarize, write_output
+from homm3_scraper.wiki import (
+    OUTPUT_DIR,
+    Dataset,
+    WikiSession,
+    configure_logging,
+    summarize,
+    write_output,
+)
 
 ALL = "all"
 DATASETS = {
@@ -48,6 +56,12 @@ def parse_args(argv=None) -> argparse.Namespace:
         type=int,
         help="maximum number of table rows to scrape and process per dataset (default: all)",
     )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=OUTPUT_DIR,
+        help="folder to write the JSON files and images to (default: %(default)s)",
+    )
     args = parser.parse_args(argv)
 
     unknown = [name for name in args.datasets if name != ALL and name not in DATASETS]
@@ -65,14 +79,14 @@ def parse_args(argv=None) -> argparse.Namespace:
     return args
 
 
-def run(dataset: Dataset, session, limit) -> str:
+def run(dataset: Dataset, session, limit, output_dir: Path) -> str:
     """Scrape the dataset and write its JSON file. Return its summary line."""
     generated_on = datetime.now(UTC).isoformat(timespec="seconds")
-    dataset.image_dir.mkdir(parents=True, exist_ok=True)
+    (output_dir / dataset.image_path).mkdir(parents=True, exist_ok=True)
     dataset.skipped.clear()
-    items = dataset.scrape(session, limit)
-    write_output(dataset, items, generated_on)
-    return summarize(dataset, items)
+    items = dataset.scrape(session, output_dir, limit)
+    write_output(dataset, items, generated_on, output_dir)
+    return summarize(dataset, items, output_dir)
 
 
 def main(argv=None) -> int:
@@ -83,11 +97,12 @@ def main(argv=None) -> int:
 
     summaries = []
     failed = []
+    output_dir = args.output_dir.expanduser().resolve()
     session = WikiSession()
     for dataset in args.datasets:
         logger.info("Scraping %s", dataset.label)
         try:
-            summaries.append(run(dataset, session, args.limit))
+            summaries.append(run(dataset, session, args.limit, output_dir))
         except Exception:
             logger.exception("Failed to scrape %s", dataset.label)
             failed.append(dataset.name)

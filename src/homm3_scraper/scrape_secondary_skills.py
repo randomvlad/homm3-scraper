@@ -9,7 +9,6 @@ import urllib.parse
 from homm3_scraper.models import SecondarySkill, SkillLevel
 from homm3_scraper.wiki import (
     BASE_URL,
-    OUTPUT_DIR,
     PAGE_ERRORS,
     Dataset,
     cell_text,
@@ -99,7 +98,7 @@ def parse_skill_page(soup, name: str, page_url) -> tuple[list[SkillLevel], dict[
     return levels, image_urls
 
 
-def scrape(session, limit=None) -> list[SecondarySkill]:
+def scrape(session, output_dir, limit=None) -> list[SecondarySkill]:
     table = find_header_table(fetch_soup(session, PAGE_URL), LIST_HEADER, PAGE_URL)
     rows = [tr for tr in table.find_all("tr") if tr.find("td", recursive=False)][:limit]
 
@@ -124,7 +123,7 @@ def scrape(session, limit=None) -> list[SecondarySkill]:
         skills.append(SecondarySkill(name=name, url=url, levels=levels))
         DATASET.log_row("PROCESSED", number, name)
         for image_file, image_url in image_urls.items():
-            download_image(session, image_url, OUTPUT_DIR / image_file)
+            download_image(session, image_url, output_dir / image_file)
 
     if limit is None:
         saved = {(skill.name, level.level) for skill in skills for level in skill.levels}

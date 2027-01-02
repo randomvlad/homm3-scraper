@@ -11,7 +11,6 @@ from homm3_scraper.models import DwellingUnit, ExternalDwelling
 from homm3_scraper.wiki import (
     BASE_URL,
     EDITION_ICONS,
-    OUTPUT_DIR,
     PARSE_ERRORS,
     Dataset,
     download_image,
@@ -190,19 +189,21 @@ def parse_row(tr, columns) -> tuple[ExternalDwelling, str, str]:
     return dwelling, image_url, scheme_url
 
 
-def download_images(session, dwelling: ExternalDwelling, image_url, scheme_url) -> ExternalDwelling:
+def download_images(
+    session, output_dir, dwelling: ExternalDwelling, image_url, scheme_url
+) -> ExternalDwelling:
     """Download the dwelling's images. Return the dwelling, with its image pointing to a
     GIF if it is animated."""
-    image = OUTPUT_DIR / dwelling.image_file
+    image = output_dir / dwelling.image_file
     download_image(session, image_url, image)
-    download_image(session, scheme_url, OUTPUT_DIR / dwelling.visiting_scheme_image_file)
+    download_image(session, scheme_url, output_dir / dwelling.visiting_scheme_image_file)
     gif = webp_to_gif(image)
     if gif is None:
         return dwelling
-    return replace(dwelling, image_file=gif.relative_to(OUTPUT_DIR).as_posix())
+    return replace(dwelling, image_file=gif.relative_to(output_dir).as_posix())
 
 
-def scrape(session, limit=None) -> list[ExternalDwelling]:
+def scrape(session, output_dir, limit=None) -> list[ExternalDwelling]:
     table, columns = find_table(fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL)
     rows = table.find_all("tr")[1:][:limit]
 
@@ -221,10 +222,12 @@ def scrape(session, limit=None) -> list[ExternalDwelling]:
             continue
         if dwelling.name in CORRECTIONS:
             dwelling = CORRECTIONS[dwelling.name]
-            corrected[dwelling.name] = download_images(session, dwelling, image_url, scheme_url)
+            corrected[dwelling.name] = download_images(
+                session, output_dir, dwelling, image_url, scheme_url
+            )
             DATASET.log_row("CORRECTED", number, dwelling.name)
         else:
-            dwellings.append(download_images(session, dwelling, image_url, scheme_url))
+            dwellings.append(download_images(session, output_dir, dwelling, image_url, scheme_url))
             DATASET.log_row("PROCESSED", number, dwelling.name)
 
     if limit is None:

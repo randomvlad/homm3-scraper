@@ -10,7 +10,6 @@ from bs4 import BeautifulSoup
 from homm3_scraper.models import Artifact, Effect
 from homm3_scraper.wiki import (
     BASE_URL,
-    OUTPUT_DIR,
     PARSE_ERRORS,
     Dataset,
     download_image,
@@ -167,7 +166,7 @@ def parse_row(tr, columns) -> tuple[Artifact, str]:
     return artifact, urllib.parse.urljoin(BASE_URL, image_path)
 
 
-def scrape(session, limit=None) -> list[Artifact]:
+def scrape(session, output_dir, limit=None) -> list[Artifact]:
     table, columns = find_table(
         fetch_soup(session, PAGE_URL), COLUMNS, PAGE_URL, selector="table.sortable"
     )
@@ -182,7 +181,7 @@ def scrape(session, limit=None) -> list[Artifact]:
             continue
         artifacts.append(artifact)
         DATASET.log_row("PROCESSED", number, artifact.name)
-        download_image(session, image_url, OUTPUT_DIR / artifact.image_file)
+        download_image(session, image_url, output_dir / artifact.image_file)
 
     if limit is None:
         names = {artifact.name for artifact in artifacts}
