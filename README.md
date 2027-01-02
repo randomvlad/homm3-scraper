@@ -7,6 +7,7 @@
 [![Python](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Frandomvlad%2Fhomm3-scraper%2Fmain%2Fpyproject.toml)](pyproject.toml)
 [![License](https://img.shields.io/github/license/randomvlad/homm3-scraper)](LICENSE)
 [![Ruff](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json)](https://github.com/astral-sh/ruff)
+[![Powers alfred-homm3](https://img.shields.io/badge/powers-alfred--homm3-5C1F87?logo=alfred&logoColor=white)](https://github.com/randomvlad/alfred-homm3)
 
 Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https://heroes.thelazy.net) into JSON, along with the matching images.
 
