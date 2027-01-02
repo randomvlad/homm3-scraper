@@ -4,6 +4,8 @@ __pycache__/
 build/
 output/
 .cache/
+.coverage
+coverage.xml
 dist/
 wheels/
 *.egg-info

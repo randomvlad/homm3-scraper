@@ -26,12 +26,21 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["scripts"]
+
+[tool.coverage.run]
+# Not "src" and "scripts", so that the report has paths from the root, as Codecov expects.
+source = ["."]
+# The screenshot script is run by hand, with dependencies of its own.
+omit = ["tests/*", "scripts/convert_creature_screenshots.py"]
+branch = true
+relative_files = true
 
 [tool.ruff]
 line-length = 100
