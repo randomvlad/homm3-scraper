@@ -4,7 +4,7 @@
 
 Scrapes Heroes of Might and Magic III game data from the [Heroes 3 wiki](https://heroes.thelazy.net) into JSON, along with the matching images.
 
-This repository fetches and prepares the data used by [alfred-homm3](https://github.com/randomvlad/alfred-homm3), an Alfred workflow.
+This repository fetches and prepares the data for [alfred-homm3](https://github.com/randomvlad/alfred-homm3) workflow.
 
 | Dataset | File | Source page | Items |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ This repository fetches and prepares the data used by [alfred-homm3](https://git
 | 🏹 War machines | `warMachines.json` | [War Machine](https://heroes.thelazy.net/index.php/War_Machine) | 5 |
 | 🦸 Heroes | `heroes.json` | [List of heroes](https://heroes.thelazy.net/index.php/List_of_heroes) | 200 |
 
-All include Horn of the Abyss content. Item counts are as of December 2026.
+All include Horn of the Abyss content. Item counts are as of Jan 2027.
 
 ## Usage
 
@@ -41,11 +41,11 @@ Table rows that cannot be read, or whose page cannot be fetched, are skipped and
 
 ## Output
 
-Results are written to `output/`, which is git-ignored, or to the folder given with `--output-dir`: a JSON file for each dataset, and its images in a folder of the same name, e.g. `output/spells.json` and `output/images/spells/`. See [Data format](docs/data-format.md) for the fields of each dataset.
+Results are written to `output/` (configurable with `--output-dir`): a JSON file for each dataset, and its images in a folder of the same name, e.g. `output/spells.json` and `output/images/spells/`. See [Data format](docs/data-format.md) for the fields of each dataset.
 
-- **JSON** files are overwritten on each run, also with `--limit`: unless it wrote to another folder, scrape the full dataset again before deploying it.
+- **JSON** files are overwritten on each run, also with `--limit`: unless it wrote to another folder, scrape the full dataset again before deploying, which refuses incomplete data.
 - **Images** that already exist are not downloaded again, so delete them to force a refresh.
-- **PNG images** are set to 72 DPI, their EXIF removed, as some on the wiki have a high DPI that makes macOS (and the Alfred workflow) show them smaller. This applies to images already downloaded too. WebP and GIF images carry no DPI.
+- **PNG images** are set to 72 DPI, their EXIF removed, as some on the wiki have a high DPI that makes macOS (and the Alfred workflow) show them smaller.
 
 A few creatures have no adventure map image on the wiki, and use one made from a map editor screenshot instead; see [Images from map editor screenshots](docs/data-format.md#images-from-map-editor-screenshots).
 
@@ -55,7 +55,7 @@ A few creatures have no adventure map image on the wiki, and use one made from a
 uv run scripts/validate_output.py
 ```
 
-Lists what looks wrong in `output/`, and exits with status 1 if there is anything: datasets with fewer items than expected, empty fields, missing images, and heroes or dwellings with a creature, skill or spell that is not in its dataset. Run it before deploying, as it also catches data from a run with `--limit` or with skipped rows.
+Lists what looks wrong in `output/`, and exits with status 1 if there is anything: datasets with fewer items than expected, empty fields, missing images, and heroes or dwellings with a creature, skill or spell that is not in its dataset. This also catches data from a run with `--limit` or with skipped rows.
 
 ## Deploying to the Alfred workflow
 
@@ -64,7 +64,7 @@ uv run scripts/deploy_to_alfred.py --dry-run   # show what would change
 uv run scripts/deploy_to_alfred.py
 ```
 
-Copies every `output/*.json` file, and only the images they reference, into `workflow/data/` of the [alfred-homm3](https://github.com/randomvlad/alfred-homm3) repository. That repository is found at `--alfred-dir`, else at `$ALFRED_HOMM3_DIR`, else next to this one. Only new or changed files are copied. Images that are in the workflow's image folders but no longer referenced (such as WebP images replaced by GIFs) are removed. If a referenced image is missing from `output/`, nothing is copied. Afterwards, run `python3 scripts/build_data.py` in alfred-homm3.
+Copies every `output/*.json` file, and only the images they reference, into `workflow/data/` of the [alfred-homm3](https://github.com/randomvlad/alfred-homm3) repository. That repository is found at `--alfred-dir`, else at `$ALFRED_HOMM3_DIR`, else next to this one. Only new or changed files are copied. Images that are in the workflow's image folders but no longer referenced (such as WebP images replaced by GIFs) are removed. The data is [validated](#validating-the-output) first, and nothing is changed if that finds problems; `--force` deploys anyway. If a referenced image is missing from `output/`, nothing is copied, even with `--force`. Afterwards, run `python3 scripts/build_data.py` in alfred-homm3.
 
 ## Development
 

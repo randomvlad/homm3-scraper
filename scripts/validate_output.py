@@ -18,6 +18,7 @@ import json
 import re
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / "output"
@@ -113,11 +114,12 @@ def check_references(datasets: dict[str, list[dict]]) -> list[str]:
     return problems
 
 
-def validate(output_dir: Path) -> list[str]:
-    """Return the problems found in the JSON files of output_dir."""
+def validate(output_dir: Path, keys: Iterable[str] = MIN_COUNTS) -> list[str]:
+    """Return the problems found in the JSON files of output_dir, for all datasets or those
+    given."""
     problems = []
     datasets = {}
-    for key in MIN_COUNTS:
+    for key in keys:
         file = output_dir / f"{key}.json"
         try:
             data = json.loads(file.read_text(encoding="utf-8"))[key]

@@ -4,10 +4,13 @@
 """Copy the scraped data into the alfred-homm3 workflow: every output/*.json file, and the
 images they reference, into <alfred-homm3>/workflow/data.
 
-    uv run scripts/deploy_to_alfred.py [--alfred-dir DIR] [--dry-run]
+    uv run scripts/deploy_to_alfred.py [--alfred-dir DIR] [--dry-run] [--force]
 
 The alfred-homm3 repository is found at --alfred-dir, else at $ALFRED_HOMM3_DIR, else next to
 this repository (../alfred-homm3).
+
+The data is checked with validate_output.py first. If it finds problems, such as a dataset with
+too few items because it was scraped with --limit, nothing is changed, unless --force is given.
 
 Only images that are new or changed are copied. Images in the workflow that no JSON file
 references any more, such as the WebP images replaced by GIFs, are removed from the folders
@@ -20,10 +23,11 @@ import argparse
 import filecmp
 import json
 import os
-import re
 import shutil
 import sys
 from pathlib import Path, PurePosixPath
+
+from validate_output import MIN_COUNTS, image_files, validate
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = ROOT / "output"
@@ -31,10 +35,6 @@ ALFRED_DIR_ENV = "ALFRED_HOMM3_DIR"
 DEFAULT_ALFRED_DIR = ROOT.parent / "alfred-homm3"
 # The workflow's data folder, within the alfred-homm3 repository.
 DATA_SUBDIR = Path("workflow") / "data"
-
-# Keys whose values are image paths, relative to output/: "imageFile", "imageFiles",
-# "visitingSchemeImageFiles", ...
-IMAGE_KEY = re.compile(r"(?i)imagefiles?$")
 
 
 def parse_args(argv=None) -> argparse.Namespace:
@@ -50,23 +50,8 @@ def parse_args(argv=None) -> argparse.Namespace:
     parser.add_argument(
         "--dry-run", action="store_true", help="show what would change, without changing it"
     )
+    parser.add_argument("--force", action="store_true", help="deploy even if the data has problems")
     return parser.parse_args(argv)
-
-
-def image_files(node) -> set[str]:
-    """Return the image paths found anywhere in a JSON document."""
-    found: set[str] = set()
-    if isinstance(node, dict):
-        for key, value in node.items():
-            if IMAGE_KEY.search(key):
-                values = value if isinstance(value, list) else [value]
-                found.update(v for v in values if isinstance(v, str) and v)
-            else:
-                found |= image_files(value)
-    elif isinstance(node, list):
-        for item in node:
-            found |= image_files(item)
-    return found
 
 
 def check_image_path(image: str, json_file: Path) -> PurePosixPath:
@@ -85,6 +70,16 @@ def main(argv=None) -> int:
     json_files = sorted(OUTPUT_DIR.glob("*.json"))
     if not json_files:
         sys.exit(f"No JSON files in {OUTPUT_DIR}: run homm3-scraper first")
+
+    # Only the datasets there are: those of the others in the workflow are kept.
+    problems = validate(OUTPUT_DIR, [file.stem for file in json_files if file.stem in MIN_COUNTS])
+    if problems:
+        print(f"{len(problems)} problems in {OUTPUT_DIR}:", file=sys.stderr)
+        for problem in problems:
+            print(f"  {problem}", file=sys.stderr)
+        if not args.force:
+            print("Nothing deployed. Scrape the data again, or use --force.", file=sys.stderr)
+            return 1
 
     images: set[PurePosixPath] = set()
     for json_file in json_files:
